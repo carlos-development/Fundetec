@@ -203,15 +203,15 @@
     container: revision-documental / inline-size;
 }
 
-@container revision-documental (width > 45rem) {
-    .edu-operations-review-table th { overflow-wrap: normal; }
+@container revision-documental (width > 46rem) {
+    .edu-operations-review-table :is(th, .edu-operations-review-type) { overflow-wrap: normal; }
 }
 
-@container revision-documental (45rem < width <= 56rem) {
-    .edu-operations-review-table :is(th, td) { padding-inline: 6px; }
+@container revision-documental (46rem < width <= 56rem) {
+    .edu-operations-review-table :is(th, td) { padding-inline: 4px; }
 }
 
-@container revision-documental (max-width: 45rem) {
+@container revision-documental (max-width: 46rem) {
     .edu-operations-review-table thead {
         position: absolute;
         width: 1px;
