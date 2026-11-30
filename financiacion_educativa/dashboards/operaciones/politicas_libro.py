@@ -42,7 +42,9 @@ def instituciones_visibles(actor):
 
 
 class InstitucionForm(forms.Form):
-    institucion = forms.ModelChoiceField(queryset=Institucion.objects.none())
+    institucion = forms.ModelChoiceField(
+        queryset=Institucion.objects.none(), label='Institución', empty_label='Selecciona una institución',
+    )
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
@@ -50,10 +52,10 @@ class InstitucionForm(forms.Form):
 
 
 class PrepararForm(InstitucionForm):
-    version = forms.RegexField(regex=r'^[A-Z0-9._-]+$', max_length=80, label='Version')
+    version = forms.RegexField(regex=r'^[A-Z0-9._-]+$', max_length=80, label='Versión')
     vigente_desde = forms.DateField(label='Fecha bancaria desde', widget=forms.DateInput(attrs={'type': 'date'}))
     vigente_hasta = forms.DateField(required=False, label='Fecha bancaria hasta (inclusive)', widget=forms.DateInput(attrs={'type': 'date'}))
-    es_sintetica = forms.BooleanField(required=False, initial=True, label='Politica exclusivamente sintetica de piloto')
+    es_sintetica = forms.BooleanField(required=False, initial=True, label='Política exclusivamente sintética de piloto')
     respaldo = forms.CharField(max_length=1000, widget=forms.Textarea(attrs={'rows': 2}), label='Respaldo documental o referencia verificable')
     modalidad = forms.ChoiceField(required=False, initial='GENERAL', label='Modalidad de la política',
         choices=[('GENERAL', 'Política general'), (libro.MODALIDAD_CUOTA_CONTRACTUAL, 'Cuota contractual completa')])
@@ -120,7 +122,7 @@ class AlcanceForm(InstitucionForm):
 @requiere_permisos_operativos()
 @require_http_methods(['GET', 'POST'])
 def listado_view(request):
-    selector = InstitucionForm(request.GET or None, actor=request.user)
+    selector = InstitucionForm(request.GET or None, actor=request.user, auto_id='consulta_%s')
     form = PrepararForm(request.POST or None, actor=request.user)
     if request.method == 'POST' and form.is_valid():
         datos = form.cleaned_data
