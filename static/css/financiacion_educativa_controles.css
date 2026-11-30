@@ -10,7 +10,7 @@
 .education-workspace :is(.edu-dashboard-filter-primary, .edu-dashboard-filter-advanced-grid,
     .edu-reports-filters, .edu-contract-filters, .edu-recaudos-filters) { max-inline-size: 64rem; }
 
-.edu-query, .edu-policy-fields {
+.edu-query, .edu-policy-fields, .edu-ledger-controls {
     margin-block: 1rem;
     padding: .875rem 1rem;
     border: 1px solid var(--workspace-border);
@@ -22,6 +22,11 @@
 .edu-query-row .edu-recaudos-actions { margin: 0; }
 .edu-query details[open] > .edu-query-row { padding-block-start: .75rem; }
 
+.edu-ledger-controls { max-inline-size: 46rem; }
+.edu-ledger-controls > p { margin-block: 0 .75rem; max-inline-size: 26rem; }
+.edu-ledger-controls > p:has(textarea) { max-inline-size: 100%; }
+.edu-ledger-controls > button { width: auto; }
+
 .edu-policy-fields { display: grid; max-width: 52rem; gap: 1.25rem; }
 .edu-policy-fields fieldset { min-inline-size: 0; padding: 0; border: 0; margin: 0; }
 .edu-policy-fields legend { padding: 0 0 .75rem; font-weight: 700; color: #163e51; }
@@ -30,13 +35,13 @@
 .edu-policy-grid .edu-recaudos-field:has(textarea) { grid-column: 1 / -1; }
 .edu-policy-fields > button { justify-self: start; }
 
-.education-workspace :is(.edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields) label {
+.education-workspace :is(.edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields, .edu-ledger-controls) label {
     margin: 0 0 .25rem;
     font-size: .8125rem;
     font-weight: 600;
     color: #334d5d;
 }
-.education-workspace :is(.edu-dashboard-filter, .edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields)
+.education-workspace :is(.edu-dashboard-filter, .edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields, .edu-ledger-controls)
 :is(input:not([type=hidden], [type=checkbox], [type=radio]), select) {
     box-sizing: border-box;
     min-inline-size: 0;
@@ -46,7 +51,7 @@
     font-size: .875rem;
     line-height: 1.4;
 }
-.education-workspace :is(.edu-dashboard-filter, .edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields) select:not([multiple], [size]) {
+.education-workspace :is(.edu-dashboard-filter, .edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields, .edu-ledger-controls) select:not([multiple], [size]) {
     appearance: none;
     padding-inline-end: 2rem;
     background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23334d5d' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .65rem center;
@@ -153,7 +158,7 @@
     .education-workspace .edu-query button { width: auto; }
 }
 @media (forced-colors: active) {
-    .education-workspace :is(.edu-dashboard-filter, .edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields) select:not([multiple], [size]) {
+    .education-workspace :is(.edu-dashboard-filter, .edu-query, .edu-recaudos-filters, .edu-contract-filters, .edu-policy-fields, .edu-ledger-controls) select:not([multiple], [size]) {
         appearance: auto;
         background-image: none;
     }
