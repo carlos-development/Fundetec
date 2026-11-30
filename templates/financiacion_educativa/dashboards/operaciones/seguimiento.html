@@ -3,7 +3,26 @@
 {% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}"><link rel="stylesheet" href="{% static 'css/financiacion_educativa_seguimiento.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace edu-followup">
 <header class="edu-dashboard-heading"><h1>Seguimiento de cartera</h1><p>Cuotas contractuales y recaudos que requieren revisi&oacute;n.</p></header>
-<form method="get" class="edu-recaudos-form edu-recaudos-filters" aria-label="Filtros de seguimiento">{% include "financiacion_educativa/recaudos/_campos.html" %}<div class="edu-recaudos-actions"><button type="submit"><i class="bi bi-search" aria-hidden="true"></i> Consultar</button><a href="{% url 'financiacion_educativa_web:operaciones:seguimiento-cartera' %}">Limpiar</a></div></form>
+<form method="get" class="edu-recaudos-form edu-query" aria-label="Filtros de seguimiento">
+    {% include "financiacion_educativa/recaudos/_errores.html" %}
+    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    <div class="edu-query-row">
+        {% include "financiacion_educativa/recaudos/_campo.html" with field=form.institucion %}
+        {% include "financiacion_educativa/recaudos/_campo.html" with field=form.q %}
+        <div class="edu-recaudos-actions">
+            <button type="submit"><i class="bi bi-search" aria-hidden="true"></i> Consultar</button>
+            <a href="{% url 'financiacion_educativa_web:operaciones:seguimiento-cartera' %}">Limpiar</a>
+        </div>
+    </div>
+    <details class="edu-dashboard-advanced-filters"{% if form.errors or form.desde.value or form.hasta.value or form.estado_operativo.value %} open{% endif %}>
+        <summary><span><i class="bi bi-sliders" aria-hidden="true"></i> Vencimientos y situación del recaudo</span></summary>
+        <div class="edu-query-row">
+            {% for field in form.visible_fields %}{% if field.name != 'institucion' and field.name != 'q' %}
+                {% include "financiacion_educativa/recaudos/_campo.html" %}
+            {% endif %}{% endfor %}
+        </div>
+    </details>
+</form>
 {% if not form.errors %}
 {% if proyecciones %}<section><h2>Proyecciones contabilizadas posteriores</h2><p>Estas obligaciones tienen un plan posterior en el libro. No se cobran otra vez las cuotas del calendario original ni se incluyen en sus indicadores inferiores.</p>{% for proyeccion in proyecciones %}<p><a href="{{ proyeccion.url }}">{{ proyeccion.referencia }}</a> · Capital del libro {{ proyeccion.capital|cop_recaudo }} · {% if proyeccion.primera %}Proximo vencimiento proyectado {{ proyeccion.primera.fecha }}{% else %}Sin vencimientos proyectados; no constituye paz y salvo{% endif %}</p>{% endfor %}</section>{% endif %}
 <nav class="edu-recaudos-actions" aria-label="Rangos r&aacute;pidos">{% for rango in rapidos %}<a href="{{ rango.url }}">{{ rango.nombre }}</a>{% endfor %}</nav>
