@@ -13,8 +13,8 @@
         <div><p class="edu-eyebrow">Bandeja</p><h2 id="review-results-title">{{ pagina.paginator.count }} documento{{ pagina.paginator.count|pluralize:"s" }}</h2></div>
     </div>
     {% if pagina.object_list %}
-        <div class="edu-dashboard-table-wrap">
-            <table class="edu-dashboard-table edu-operations-table" aria-labelledby="review-results-title">
+        <div class="edu-dashboard-table-wrap edu-operations-review-results">
+            <table class="edu-dashboard-table edu-operations-table edu-operations-review-table" aria-labelledby="review-results-title">
                 <thead>
                     <tr>
                         <th scope="col">Instituci&oacute;n</th>

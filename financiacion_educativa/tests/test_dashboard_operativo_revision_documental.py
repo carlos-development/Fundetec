@@ -278,7 +278,10 @@ class DashboardOperativoRevisionDocumentalTests(TestCase):
         self.client.force_login(self.revisor)
         respuesta = self.client.get(self.lista)
         self.assertContains(respuesta, self.solicitud.referencia_externa)
-        self.assertContains(respuesta, 'class="edu-dashboard-table edu-operations-table"')
+        self.assertContains(
+            respuesta,
+            'class="edu-dashboard-table edu-operations-table edu-operations-review-table"',
+        )
         self.assertContains(
             respuesta,
             f'<td data-label="Solicitud"><strong>{self.solicitud.referencia_externa}</strong></td>',
