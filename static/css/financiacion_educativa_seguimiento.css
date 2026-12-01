@@ -12,3 +12,20 @@
 .edu-followup-indicators a:focus-visible { outline: 3px solid #e0b000; outline-offset: 3px; }
 @media (max-width: 1200px) { .edu-followup-indicators { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .edu-followup-indicators { grid-template-columns: minmax(0, 1fr); } .edu-followup-indicators span { min-height: 0; } }
+
+.edu-followup-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+}
+.edu-followup-shortcuts a {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2.5rem;
+    font-weight: 600;
+    text-underline-offset: .2em;
+}
+.edu-followup :is(#listado-cartera, #bandejas-cartera) {
+    scroll-margin-block-start: 7rem;
+}
