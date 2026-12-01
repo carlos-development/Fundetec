@@ -158,6 +158,46 @@ class CopiasCorreoEducativoTests(TestCase):
             estado=EstadoOutboxCorreoEducativo.SENT,
         )
 
+    def test_correcciones_institucionales_por_origen_sin_duplicar(self):
+        from financiacion_educativa.models import ConfiguracionAnexoMatriculaEducativa, DecisionRevisionEducativa
+        from financiacion_educativa.services.outbox_correos import (
+            DESTINO_CORRECCION_JOWALTH, crear_correo_decision, recuperar_copia_correccion_institucional)
+        ConfiguracionAnexoMatriculaEducativa.objects.update_or_create(institucion=self.institucion,
+            defaults={'perfil': 'JOWALTH_ACADEMY', 'copiar_correcciones_jowalth': True})
+        actor = get_user_model().objects.create_user(username='qa-correccion')
+        decision = DecisionRevisionEducativa.objects.create(solicitud=self.solicitud,
+            tipo='CORRECTION_REQUESTED', motivo='UNREADABLE_DOCUMENT', responsable=actor,
+            requisitos_pendientes=['STUDENT_ID_FRONT'], mensaje_solicitante='Indicación pública.',
+            observacion_interna='INTERNO-SINTETICO')
+        with transaction.atomic():
+            manual, _ = crear_correo_decision(solicitud=self.solicitud, decision=decision)
+            auto, _ = crear_intencion_correo(solicitud=self.solicitud, tipo_evento='AUTOMATIC_CORRECTION',
+                clave_idempotencia='auto-cara', codigo_mensaje='AUTOMATIC_CORRECTION',
+                destinatarios=[self.solicitud.correo], contexto={'requirements':['STUDENT_ID_BACK']})
+        for _ in range(6):
+            procesar_siguiente_correo()
+        for original in (manual, auto):
+            copia, creada = recuperar_copia_correccion_institucional(original.pk)
+            self.assertFalse(creada)
+            self.assertEqual(copia.estado, 'SENT')
+            self.assertEqual(original.copias_secundarias.count(), 2)
+            self.assertEqual(conciliar_copias(outbox_id=original.pk, dry_run=False)['copias_creadas'], 0)
+        self.assertEqual(len(mail.outbox), 6)
+        for m in mail.outbox:
+            if m.to != [self.solicitud.correo]:
+                self.assertEqual(m.attachments, [])
+                for contenido in (m.body, m.alternatives[0].content):
+                    for excluido in ('INTERNO-SINTETICO', decision.mensaje_solicitante, self.solicitud.correo, '/continuar/'):
+                        self.assertNotIn(excluido, contenido)
+        self.assertEqual(sum(m.to == [DESTINO_CORRECCION_JOWALTH] for m in mail.outbox), 2)
+        self.assertEqual(sum(m.to == ['audit@example.test'] for m in mail.outbox), 2)
+        self.assertTrue(any(decision.mensaje_solicitante in m.body for m in mail.outbox))
+        self.solicitud = crear_solicitud(institucion=crear_institucion())
+        ajena = self._crear_original('AUTOMATIC_CORRECTION', 'AUTOMATIC_CORRECTION', clave='ajena')
+        self.assertFalse(ajena.copias_secundarias.filter(codigo_mensaje='INSTITUTIONAL_CORRECTION').exists())
+        with self.assertRaises(ValidationError):
+            recuperar_copia_correccion_institucional(ajena.pk)
+
     def _confirmar_invitacion_inicial(self):
         resultado = programar_invitacion_inicial(solicitud=self.solicitud)
         original = resultado.entrega.correo_outbox
