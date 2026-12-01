@@ -40,8 +40,8 @@ class DatosObligacionesMixin:
         self.configuracion = crear_configuracion_financiera()
         self.url = reverse('financiacion_educativa_web:operaciones:obligaciones')
 
-    def contrato(self, referencia='C-001', institucion=None, estado=Estado.APPROVED, version=1):
-        solicitud = crear_solicitud(institucion=institucion or self.institucion, referencia=referencia)
+    def contrato(self, referencia='C-001', institucion=None, estado=Estado.APPROVED, version=1, plazo_meses=12):
+        solicitud = crear_solicitud(institucion=institucion or self.institucion, referencia=referencia, plazo_meses=plazo_meses)
         fotografia = crear_fotografia_condiciones_financieras(
             solicitud, fecha_inicio_plan=timezone.localdate(), configuracion=self.configuracion, bloquear=True,
         )

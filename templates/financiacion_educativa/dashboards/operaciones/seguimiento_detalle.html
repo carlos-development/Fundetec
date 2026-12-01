@@ -1,9 +1,33 @@
 {% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
 {% load static recaudo_format %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}"><link rel="stylesheet" href="{% static 'css/financiacion_educativa_reparto.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
-<header class="edu-dashboard-heading"><a href="{{ vuelta }}">Volver al seguimiento filtrado</a><h1>{{ fotografia.solicitud.referencia_externa }}</h1><p>{{ fotografia.solicitud.institucion.nombre_comercial }} &middot; Versi&oacute;n contractual {{ fotografia.numero_version }}</p></header>
+<header class="edu-dashboard-heading"><a href="{{ regreso_tablero|default:vuelta }}">{% if regreso_tablero %}Volver a los movimientos filtrados{% else %}Volver al seguimiento filtrado{% endif %}</a><h1>{{ fotografia.solicitud.referencia_externa }}</h1><p>{{ fotografia.solicitud.institucion.nombre_comercial }} &middot; Versi&oacute;n contractual {{ fotografia.numero_version }}</p></header>
 <span class="edu-recaudos-badge">{{ estado }}</span>
+{% if reparto_obligacion.distribucion_periodo %}
+<section class="edu-reparto-cuota"><h2>Reparto de la obligación</h2>
+{% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo="Aplicaciones con convenio" reparto=reparto_obligacion.distribucion_periodo nombre=fotografia.solicitud.institucion.nombre_comercial tasa_institucion=reparto_obligacion.tasa_institucion tasa_aprobado=reparto_obligacion.tasa_aprobado programa=fotografia.valor_financiado recuperado=reparto_obligacion.recuperado_programas pendiente=reparto_obligacion.pendiente_programas only %}
+</section>
+{% endif %}
+{% if cuota_reparto %}
+<section id="reparto-cuota" class="edu-reparto-cuota" tabindex="-1">
+    <h2>Reparto de la cuota {{ cuota_reparto.numero }}</h2>
+    {% if total_reparto and detalles_reparto|length > 1 %}
+    {% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo="Total de la cuota con convenio" reparto=total_reparto nombre=fotografia.solicitud.institucion.nombre_comercial tasa_institucion=tasas_cuota.0 tasa_aprobado=tasas_cuota.1 only %}
+    {% endif %}
+    {% for ingreso, cuota, reparto in detalles_reparto %}
+    <article>
+        <strong>Ingreso del {{ ingreso.fecha_efectiva|date:"d/m/Y" }}</strong>
+        {% url 'financiacion_educativa_web:operaciones:libro-ingreso' ingreso.pk as url_movimiento %}
+        {% if reparto %}
+        {% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo=ingreso.convenio_reparto.version reparto=reparto nombre=fotografia.solicitud.institucion.nombre_comercial accion_url=url_movimiento accion="Ver movimiento de respaldo" tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado programa=fotografia.valor_financiado recuperado=cuota.recuperado|default_if_none:ingreso.recuperado pendiente=cuota.pendiente_programa|default_if_none:ingreso.pendiente_programa only %}
+        {% elif ingreso.convenio_reparto %}<p>Convenio de intereses · Capital sin política aprobada</p>{% include 'financiacion_educativa/recaudos/_partes_interes.html' with partes=cuota.reparto nombre_institucion=fotografia.solicitud.institucion.nombre_comercial only %}
+        {% else %}<p>Sin política aprobada</p>{% endif %}
+        {% if not reparto %}<a href="{{ url_movimiento }}">Ver movimiento de respaldo</a>{% endif %}
+    </article>
+    {% empty %}<p>Sin aplicaciones registradas para esta cuota.</p>{% endfor %}
+</section>
+{% endif %}
 {% if proyeccion_libro %}<section><h2>Proyeccion contabilizada vigente</h2><p>Capital del libro {{ proyeccion_libro.capital|cop_recaudo }} · Motor {{ proyeccion_libro.motor }}</p><ul>{% for cuota in proyeccion_libro.plan %}<li>{{ cuota.fecha }} · Capital {{ cuota.capital|cop_recaudo }} · Intereses {{ cuota.interes|cop_recaudo }}</li>{% empty %}<li>Sin vencimientos proyectados. No acredita paz y salvo ni terminacion contractual.</li>{% endfor %}</ul></section>{% endif %}
 <dl class="edu-recaudos-summary"><div><dt>Ingresos confirmados</dt><dd>{{ resumen_libro.recibido|cop_recaudo }}</dd></div><div><dt>Capital aplicado neto</dt><dd>{{ resumen_libro.capital|cop_recaudo }}</dd></div><div><dt>Intereses aplicados netos</dt><dd>{{ resumen_libro.intereses|cop_recaudo }}</dd></div><div><dt>Dinero sin destino</dt><dd>{{ resumen_libro.sin_destino|cop_recaudo }}</dd></div></dl>
 {% if libro_proyectado %}<p class="edu-recaudos-notice">Esta obligacion tiene libro 2B. Las fechas e importes inferiores pertenecen al calendario contractual original, no a una liquidacion. Consulta el libro del ingreso para revisar la proyeccion y los parciales.</p>{% endif %}

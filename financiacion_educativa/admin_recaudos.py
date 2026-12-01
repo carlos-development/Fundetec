@@ -51,7 +51,7 @@ class ConvenioRepartoForm(forms.ModelForm):
     class Meta:
         model = ConvenioRepartoInteresEducativo
         fields = ('institucion', 'version', 'vigente_desde', 'vigente_hasta',
-                  'porcentaje_aprobado', 'referencia_aprobacion')
+                  'porcentaje_aprobado', 'recuperar_valor_programa', 'referencia_aprobacion')
 
     def clean(self):
         datos = super().clean()
