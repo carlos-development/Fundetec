@@ -246,6 +246,12 @@ class DashboardOperativoTests(TestCase):
         self.assertEqual(indicadores['total'], 2)
         self.assertEqual(indicadores['revision_manual'], 1)
         self.assertEqual(indicadores['aprobadas'], 1)
+        url_aprobadas = f'{self.listado}?estado=APPROVED'
+        self.assertContains(respuesta, f'href="{url_aprobadas}"')
+        listado = self.client.get(url_aprobadas)
+        self.assertEqual(listado.context['pagina'].paginator.count, indicadores['aprobadas'])
+        self.assertContains(listado, 'GLOBAL-DOS')
+        self.assertNotContains(listado, 'GLOBAL-UNO')
         self.assertEqual(indicadores['procesos_excepcion'], 1)
         self.assertEqual(indicadores['correos_pendientes'], 1)
         self.assertEqual(indicadores['valor_solicitado'], Decimal('1000000'))
