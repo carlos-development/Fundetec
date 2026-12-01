@@ -26,6 +26,28 @@
     font-weight: 600;
     text-underline-offset: .2em;
 }
-.edu-followup :is(#listado-cartera, #bandejas-cartera) {
+.edu-followup :is(#listado-cartera, #filtros-cartera, #bandejas-cartera) {
     scroll-margin-block-start: 7rem;
+}
+.edu-followup-selection {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .125rem 1rem;
+    margin: .25rem 0;
+    color: #40576a;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+    .edu-followup-shortcuts { gap: .125rem .75rem; }
+    .edu-followup-shortcuts a { font-size: .875rem; }
+    .edu-followup .edu-ops-tabs { margin-block: .5rem; }
+    .edu-followup .edu-ops-inbox tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: .75rem;
+    }
+    .edu-followup .edu-ops-inbox td { grid-column: 1 / -1; }
+    .edu-followup .edu-ops-inbox td:is([data-label="Cuotas"], [data-label="Vencimiento"]) {
+        grid-column: span 1;
+    }
 }
