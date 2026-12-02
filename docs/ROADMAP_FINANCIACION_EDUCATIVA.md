@@ -1,7 +1,32 @@
-# Roadmap de financiacion educativa
+# Roadmap de financiación educativa
 
-Actualizado: 2026-11-14. Producto independiente de libranza y gestion_creditos.
-El backlog legado se conserva en `archivo/legacy/` y no gobierna este roadmap.
+Actualizado: 2026-12-02. Producto independiente de libranza y gestion_creditos.
+El backlog legado se conserva en `archivo/legacy/`.
+
+## Estado vigente
+
+| Frente | Entregado | Criterio de cierre operativo |
+| --- | --- | --- |
+| Solicitudes y documentación | API institucional, continuidad con invitación, consentimientos, revisión documental y corrección por cara. La mejora de captura y sustitución se integró en el PR #37. | Verificar que la cara sustituida pasa el escaneo y que la otra conserva su versión y aprobación. |
+| Firma y plan | Firma con ZapSign, webhook, autorización del curso y PDF contractual privado. El despacho individual del aviso del plan está en el PR #27. | Verificar cada caso con su evidencia de firma. Habilitar el aviso solo tras definir destinatario, alcance y comprobación del primer despacho. |
+| Operaciones e institución | Paneles, reportes, tarjeta de aprobadas, consulta de capital a fecha de corte y seguimiento de Cartera. El PR #37 consolida las mejoras recientes. | Conciliar indicadores con sus listados y comprobar permisos por perfil. |
+| Recaudos y reparto | Reporte Bre-B, conciliación, aplicación ordinaria y reparto de intereses por convenio. El PR #37 añade la recuperación del valor del programa y su lectura en Recaudos y Cartera. | Confirmar convenio aprobado y vigente a fecha bancaria. Cotejar capital, interés neto aplicado y partes contra un movimiento real y su respaldo. |
+| Copias de corrección | El PR #36 añade una copia institucional para correcciones manuales y automáticas de Jowalth conforme a su configuración. Se conserva la auditoría global. | Verificar destinatario, estado del mensaje y entrega. Un estado `SENT` acredita el despacho registrado por la aplicación. |
+| Respaldo y monitoreo | Procedimientos de respaldo y restauración y servicio de respaldo recurrente versionado en el PR #28. | Confirmar ventana, retención y destino del respaldo. Verificar una ejecución programada y una restauración aislada. |
+| Libro 2B | Aplicaciones, compensaciones y control de piloto con conciliación designada. | Antes del primer caso productivo, contar con política aprobada, ingreso real elegible y responsables autorizados. |
+| Funciones futuras | Mora, ePayco y jerarquía explícita institución → programa → curso. | Definir necesidad y alcance antes de implementar o habilitar. |
+
+El [PR #37](https://github.com/carlos-development/Fundetec/pull/37) integra Recaudos, Cartera, aprobadas y corrección documental sobre las copias de Jowalth del [PR #36](https://github.com/carlos-development/Fundetec/pull/36). El [plan de integración](INTEGRACION_RECAUDOS_CARTERA_PR36.md) describe la migración `0041_unificar_recaudos_correos`. El estado de cada entorno se verifica por separado mediante el SHA efectivo, la configuración y la evidencia operativa.
+
+## Prioridades
+
+1. Cotejar en solo lectura el convenio de reparto de Jowalth, su vigencia y la opción de recuperar capital. Si aplica a un movimiento real, contrastar las partes en Recaudos y Cartera al centavo.
+2. Completar el respaldo recurrente y verificar los diagnósticos de Operaciones.
+3. Preparar el piloto de Libro 2B con una conciliación real designada y evidencia de autorización.
+
+## Registro histórico
+
+Las siguientes secciones reflejan el estado al 14 de noviembre de 2026 y fechas anteriores. Las referencias al reparto pendiente, la captura móvil y las pruebas de infraestructura corresponden a esos cortes.
 
 ## Estado y criterios de cierre
 
