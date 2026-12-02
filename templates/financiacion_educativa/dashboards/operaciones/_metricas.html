@@ -1,10 +1,14 @@
 {% load financiacion_format %}
 <section class="edu-workspace-metric-section" aria-label="Indicadores operativos globales">
     <div class="edu-dashboard-metrics edu-workspace-key-metrics">
-        <article class="edu-workspace-metric-primary"><span><i class="bi bi-files" aria-hidden="true"></i> Solicitudes</span><strong>{{ indicadores.total }}</strong><small>Total registrado</small></article>
+        <article class="edu-workspace-metric-primary">
+            <span><i class="bi bi-check2-circle" aria-hidden="true"></i> Solicitudes aprobadas</span>
+            <strong>{{ indicadores.aprobadas }}</strong>
+            <a class="edu-dashboard-text-link" href="{% url 'financiacion_educativa_web:operaciones:solicitudes' %}?estado=APPROVED">Ver aprobadas</a>
+        </article>
         <article><span><i class="bi bi-arrow-repeat" aria-hidden="true"></i> En proceso</span><strong>{{ indicadores.en_proceso }}</strong><small>Flujo activo</small></article>
         <article><span><i class="bi bi-pen" aria-hidden="true"></i> Firma</span><strong>{{ indicadores.firma }}</strong><small>Pagaré pendiente</small></article>
-        <article><span><i class="bi bi-check2-circle" aria-hidden="true"></i> Estado aprobado</span><strong>{{ indicadores.aprobadas }}</strong><small>Estado interno del expediente</small></article>
+        <article><span><i class="bi bi-files" aria-hidden="true"></i> Solicitudes</span><strong>{{ indicadores.total }}</strong><small>Total registrado</small></article>
     </div>
     <details class="edu-workspace-more-metrics">
         <summary>Ver todos los indicadores</summary>

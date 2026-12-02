@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from financiacion_educativa.services.mensajes_correccion import guia_fotografia
 from .forms import (
     AceptarDocumentoOperativoForm,
     CorreccionDocumentoOperativoForm,
@@ -341,6 +342,7 @@ def revision_documental_view(request):
     )
 
 
+
 def _respuesta_revision_documento(request, documento, *, status=200):
     detalle = presentar_documento_revision(documento)
     return render(
@@ -355,7 +357,10 @@ def _respuesta_revision_documento(request, documento, *, status=200):
                 PERMISO_DECIDIR_REVISION_DOCUMENTAL
             ),
             form_aceptar=AceptarDocumentoOperativoForm(),
-            form_correccion=CorreccionDocumentoOperativoForm(),
+            form_correccion=CorreccionDocumentoOperativoForm(initial={
+                'mensaje_solicitante': guia_fotografia(documento.tipo),
+                'motivo': 'UNREADABLE' if guia_fotografia(documento.tipo) else '',
+            }),
         ),
         status=status,
     )

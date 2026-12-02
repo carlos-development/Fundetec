@@ -3,6 +3,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from financiacion_educativa.services.mensajes_correccion import correccion_vigente
 from financiacion_educativa.choices import (
     EstadoSolicitudFinanciacion,
     RequisitoCorreccionEducativa,
@@ -84,7 +85,7 @@ def _requisito_actualizado_despues_de_correccion(
             tipo=tipo,
             participante=participante,
             activo=True,
-            actualizado_en__gt=decision.creada_en,
+            cargado_en__gt=decision.creada_en,
         ).exists()
     if requisito == RequisitoCorreccionEducativa.ENROLLMENT_EVIDENCE:
         return bool(
@@ -112,9 +113,8 @@ def _aplicar_correccion_vigente(
 ):
     if solicitud.estado != EstadoSolicitudFinanciacion.CORRECTION_REQUIRED:
         return requisitos
-    decision = solicitud.decisiones_revision.filter(
-        tipo=TipoDecisionRevisionEducativa.CORRECTION_REQUESTED,
-    ).first()
+    vigente = correccion_vigente(solicitud)
+    decision = vigente[2] if vigente else None
     if not decision:
         return requisitos
 

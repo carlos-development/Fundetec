@@ -104,6 +104,8 @@ from financiacion_educativa.services.proyecciones_financieras import (
 from financiacion_educativa.services.simulacion import (
     simular_financiacion_educativa,
 )
+from financiacion_educativa.choices import RequisitoCorreccionEducativa
+from financiacion_educativa.services.mensajes_correccion import CARAS_IDENTIDAD, correccion_vigente, detalle_correccion, guia_fotografia
 from financiacion_educativa.services.marca_institucional import LOGOS_JOWALTH, logos_de_solicitud
 from financiacion_educativa.services.simulador_publico import (
     limite_simulador_publico_excedido,
@@ -734,10 +736,13 @@ def documentacion_view(request, solicitud_id):
     )
     requiere_tutor = solicitud_requiere_tutor(solicitud)
     requisitos = calcular_requisitos_documentales(solicitud)
+    correccion = correccion_vigente(solicitud)
     ultima_decision = solicitud.decisiones_revision.order_by(
         '-creada_en',
         '-id',
     ).first()
+    if correccion:
+        ultima_decision = correccion[2]
     return render(
         request,
         'financiacion_educativa/documentacion.html',
@@ -754,6 +759,9 @@ def documentacion_view(request, solicitud_id):
             'matricula': matricula,
             'fotografia': _fotografia_activa(solicitud),
             'requisitos': requisitos,
+            'indicaciones': ([(dict(RequisitoCorreccionEducativa.choices)[c], guia_fotografia(c))
+                              for c in correccion[1] if c in CARAS_IDENTIDAD]
+                             if correccion and not correccion[2] else detalle_correccion(ultima_decision)),
             'pendientes': [
                 requisito for requisito in requisitos if not requisito.cumplido
             ],
@@ -1008,6 +1016,16 @@ def capturar_identidad_view(request, solicitud_id, persona):
     tipos_requeridos = tuple(
         configuracion[cara] for cara in caras_requeridas
     )
+    documentos = {d.tipo: d for d in solicitud.documentos.filter(
+        participante=participante, tipo__in=tipos_requeridos, activo=True)}
+    correccion = correccion_vigente(solicitud)
+    caras_editables = list(caras_requeridas)
+    if correccion:
+        corte, requisitos, _ = correccion
+        caras_editables = [cara for cara in caras_requeridas if configuracion[cara] in requisitos and (
+            configuracion[cara] not in documentos or documentos[configuracion[cara]].cargado_en <= corte)]
+        if not caras_editables and request.method == 'GET':
+            return redirect('financiacion_educativa_web:documentacion', solicitud.pk)
     captura_movil_autorizada = _captura_movil_autorizada(
         request,
         solicitud,
@@ -1042,7 +1060,7 @@ def capturar_identidad_view(request, solicitud_id, persona):
             )
             raise Http404
         lado = request.POST.get('lado', '')
-        if lado not in caras_requeridas:
+        if lado not in caras_editables:
             return JsonResponse(
                 {'ok': False, 'error': 'La cara indicada no es requerida.'},
                 status=400,
@@ -1100,7 +1118,7 @@ def capturar_identidad_view(request, solicitud_id, persona):
                 )
         except ValidationError as error:
             return _error_json_validacion(error)
-        if (
+        if (not correccion or len(caras_editables) == 1) and (
             solicitud.documentos.filter(
                 participante=participante,
                 tipo__in=tipos_requeridos,
@@ -1123,14 +1141,6 @@ def capturar_identidad_view(request, solicitud_id, persona):
             ),
         })
 
-    documentos = {
-        documento.tipo: documento
-        for documento in solicitud.documentos.filter(
-            participante=participante,
-            tipo__in=tipos_requeridos,
-            activo=True,
-        )
-    }
     return render(
         request,
         'financiacion_educativa/captura_identidad.html',
@@ -1138,6 +1148,9 @@ def capturar_identidad_view(request, solicitud_id, persona):
             'solicitud': solicitud,
             'participante': participante,
             'persona': persona,
+            'cara_inicial_correccion': caras_editables[0] if correccion else '',
+            'correccion_camara': bool(correccion),
+            'caras_editables': caras_editables,
             'documento_frente': documentos.get(configuracion['frente']),
             'documento_reverso': documentos.get(configuracion['reverso']),
             'requiere_reverso': 'reverso' in caras_requeridas,

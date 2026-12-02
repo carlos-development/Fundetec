@@ -3,6 +3,8 @@
 Estado: {{ status_label }}
 
 {{ message }}
+{% for etiqueta, guia in indicaciones %}{{ etiqueta }}{% if guia %}: {{ guia }}{% endif %}
+{% endfor %}
 
 Siguiente paso:
 {{ next_step }}

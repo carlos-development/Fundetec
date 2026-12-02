@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
+from financiacion_educativa.services.mensajes_correccion import CARAS_IDENTIDAD, guia_fotografia
 from . import admin_recaudos  # noqa: F401
 from . import admin_anexos  # noqa: F401
 from .admin_cancelacion_duplicados import CancelacionDuplicadoAdminMixin
@@ -121,6 +122,7 @@ class DestinatarioNotificacionInstitucionalEducativaAdmin(admin.ModelAdmin):
         return False
 
 
+
 class DecisionRevisionAdminForm(forms.Form):
     tipo = forms.ChoiceField(
         label='Decision',
@@ -148,6 +150,24 @@ class DecisionRevisionAdminForm(forms.Form):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
+
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for codigo, (rol, cara) in CARAS_IDENTIDAD.items():
+            self.fields['guia_' + codigo] = forms.CharField(
+                label=f'Indicación si solicitas {cara} · {rol}', required=False, max_length=500,
+                initial=guia_fotografia(codigo), widget=forms.Textarea(attrs={'rows': 3}))
+
+    def clean(self):
+        datos = super().clean()
+        guias = {}
+        for codigo in CARAS_IDENTIDAD:
+            texto = datos.pop('guia_' + codigo, '')
+            if texto and codigo in datos.get('requisitos_pendientes', ()) and datos.get('motivo') == 'UNREADABLE_DOCUMENT':
+                guias[codigo] = texto
+        datos['indicaciones_por_cara'] = guias
+        return datos
 
 
 class RolParticipanteInline(admin.TabularInline):

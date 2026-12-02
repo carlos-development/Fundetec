@@ -15,7 +15,7 @@ from financiacion_educativa.choices import TipoDecisionRevisionEducativa
 from financiacion_educativa.services.marca_institucional import logos_correo_de_solicitud
 from financiacion_educativa.services.mensajes_correccion import (
     CONTINUIDAD_CORRECCION, CTA_CORRECCION, TITULO_CORRECCION,
-    resolver_mensaje_correccion,
+    resolver_mensaje_correccion, detalle_correccion,
 )
 
 
@@ -311,6 +311,7 @@ def construir_correo_decision_educativa(
         'decision_type': decision.tipo,
         'title': titulos[decision.tipo],
         'message': decision.mensaje_solicitante,
+        'indicaciones': detalle_correccion(decision),
         'course_authorized': False,
         **_presentacion_decision(decision.tipo),
         'email_logo_url': obtener_email_logo_url(),

@@ -22,12 +22,49 @@ MENSAJES_RAZON = {
 }
 
 
+CARAS_IDENTIDAD = {
+    'STUDENT_ID_FRONT': ('Estudiante', 'frente'), 'STUDENT_ID_BACK': ('Estudiante', 'reverso'),
+    'GUARDIAN_ID_FRONT': ('Tutor', 'frente'), 'GUARDIAN_ID_BACK': ('Tutor', 'reverso'),
+}
+
+
+def guia_fotografia(requisito):
+    if requisito not in CARAS_IDENTIDAD:
+        return ''
+    _, cara = CARAS_IDENTIDAD[requisito]
+    return (f'Vuelve a fotografiar el {cara} de tu documento de identidad. Acércalo hasta que ocupe el marco, '
+            'deja visibles las cuatro esquinas y evita el reflejo de la luz. Antes de pulsar “Usar foto”, '
+            'comprueba que puedas leer el texto. Si se ve borroso, toca “Repetir”.')
+
+
+def correccion_vigente(solicitud):
+    if solicitud.estado != 'CORRECTION_REQUIRED':
+        return None
+    cambio = solicitud.historial_estados.filter(estado_nuevo='CORRECTION_REQUIRED').order_by('-creado_en', '-pk').first()
+    if cambio and cambio.metadata.get('automatic'):
+        return cambio.creado_en, cambio.metadata.get('document_types', []), None
+    decision = solicitud.decisiones_revision.filter(tipo='CORRECTION_REQUESTED').first()
+    if decision:
+        return decision.creada_en, decision.requisitos_pendientes, decision
+    return None
+
+
+def detalle_correccion(decision):
+    if not decision or decision.tipo != 'CORRECTION_REQUESTED':
+        return []
+    mensajes = getattr(decision, 'indicaciones_por_cara', {}) or {}
+    return [(dict(RequisitoCorreccionEducativa.choices)[r], mensajes.get(r, ''))
+            for r in getattr(decision, 'requisitos_pendientes', ()) if r in RequisitoCorreccionEducativa.values]
+
+
 def resolver_mensaje_correccion(requisito, razones=()):
     etiquetas = dict(RequisitoCorreccionEducativa.choices)
     etiqueta = etiquetas.get(requisito, 'Documento pendiente')
     for codigo in ('PDF_ENCRYPTED', 'DATA_MISMATCH', 'CATEGORY_MISMATCH'):
         if codigo in razones and (codigo != 'CATEGORY_MISMATCH' or requisito == 'INCOME_CERTIFICATE'):
             return f'{etiqueta}: {MENSAJES_RAZON[codigo]}'
+    if requisito in CARAS_IDENTIDAD:
+        return f'{etiqueta}: {guia_fotografia(requisito)}'
     return f'{etiqueta}: revisa que esté completo y legible y vuelve a cargarlo.'
 
 

@@ -1,3 +1,4 @@
+from financiacion_educativa.services.mensajes_correccion import CARAS_IDENTIDAD
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -96,6 +97,7 @@ def _persistir_decision(
     mensaje_solicitante='',
     observacion_interna='',
     requisitos_pendientes=(),
+    indicaciones_por_cara=None,
     validar_permiso=True,
 ):
     if validar_permiso:
@@ -121,6 +123,14 @@ def _persistir_decision(
         raise ValidationError({
             'requisitos_pendientes': 'Selecciona requisitos validos.',
         })
+    guias = indicaciones_por_cara or {}
+    if not isinstance(guias, dict) or any(
+        clave not in requisitos or clave not in CARAS_IDENTIDAD or not isinstance(texto, str) or len(texto) > 500
+        for clave, texto in guias.items()
+    ):
+        raise ValidationError('Las indicaciones deben corresponder a las caras solicitadas.')
+    if guias and tipo == TipoDecisionRevisionEducativa.CORRECTION_REQUESTED and not mensaje:
+        mensaje = 'Repite las fotografías indicadas.'
     fotografia = None
     politica_aprobada = None
     if tipo == TipoDecisionRevisionEducativa.APPROVED:
@@ -200,6 +210,7 @@ def _persistir_decision(
         mensaje_solicitante=mensaje,
         observacion_interna=observacion,
         requisitos_pendientes=requisitos,
+        indicaciones_por_cara=guias,
         fotografia_financiera=fotografia,
         responsable=actor,
     )
@@ -259,6 +270,7 @@ def decidir_solicitud(
     mensaje_solicitante='',
     observacion_interna='',
     requisitos_pendientes=(),
+    indicaciones_por_cara=None,
 ):
     if tipo == TipoDecisionRevisionEducativa.APPROVED:
         validar_responsable_contractual_para_firma(solicitud=solicitud)
@@ -270,6 +282,7 @@ def decidir_solicitud(
         mensaje_solicitante=mensaje_solicitante,
         observacion_interna=observacion_interna,
         requisitos_pendientes=requisitos_pendientes,
+        indicaciones_por_cara=indicaciones_por_cara,
     )
     solicitud = SolicitudFinanciacionEducativa.objects.get(
         pk=decision.solicitud_id

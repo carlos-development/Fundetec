@@ -24,7 +24,7 @@ Usar el candidato para consultar `python manage.py migrate --plan` contra la bas
 
 Los dos archivos 0039 y el 0040 original conservan su contenido histórico. Django reconoce los dos reemplazos unitarios mediante `replaces`. La operación de correo que el plan describe como `Add field copiar_correcciones_jowalth` reutiliza la columna existente de staging tras comprobar su procedencia, tipo y nulabilidad. La restricción única por original y tipo de copia permanece vigente. Los reemplazos y la unión son estructurales. Ninguno llama al despachador ni recupera correos.
 
-La decisión educativa conserva el campo JSON de staging para poder leer y escribir decisiones sobre el esquema común. Este candidato contiene las pantallas de Recaudos y Cartera. El código de captura de cámara y de edición de indicaciones por cara de staging, así como la tarjeta de aprobadas del PR #34, tienen otra línea de entrega. Para una revisión visual simultánea de esas funciones, usar un entorno de presentación separado o revisar primero una composición que las incluya.
+La decisión educativa conserva el campo JSON de staging para poder leer y escribir decisiones sobre el esquema común. Este candidato contiene las pantallas de Recaudos y Cartera. La rama reproducible del ensayo apunta a d43eb678a6dd72401e7fb2fd525d78de04d4d729. El candidato completo de staging integra además la tarjeta de aprobadas del PR #34 y la captura de cámara, la edición de indicaciones por cara y la sustitución de documentos de 5e33d6ed. Estos cambios de aplicación usan el mismo plan de migraciones.
 
 ## Aplicación en una ventana posterior
 

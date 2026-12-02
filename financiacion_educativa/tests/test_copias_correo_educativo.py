@@ -168,7 +168,7 @@ class CopiasCorreoEducativoTests(TestCase):
         decision = DecisionRevisionEducativa.objects.create(solicitud=self.solicitud,
             tipo='CORRECTION_REQUESTED', motivo='UNREADABLE_DOCUMENT', responsable=actor,
             requisitos_pendientes=['STUDENT_ID_FRONT'], mensaje_solicitante='Indicación pública.',
-            observacion_interna='INTERNO-SINTETICO')
+            indicaciones_por_cara={'STUDENT_ID_FRONT': 'Acerca el frente.'}, observacion_interna='INTERNO-SINTETICO')
         with transaction.atomic():
             manual, _ = crear_correo_decision(solicitud=self.solicitud, decision=decision)
             auto, _ = crear_intencion_correo(solicitud=self.solicitud, tipo_evento='AUTOMATIC_CORRECTION',
@@ -184,14 +184,17 @@ class CopiasCorreoEducativoTests(TestCase):
             self.assertEqual(conciliar_copias(outbox_id=original.pk, dry_run=False)['copias_creadas'], 0)
         self.assertEqual(len(mail.outbox), 6)
         for m in mail.outbox:
-            if m.to != [self.solicitud.correo]:
+            if m.to == [self.solicitud.correo]:
+                if 'Acerca el frente.' in m.body:
+                    self.assertIn('Identificacion estudiante - frente', m.body)
+            else:
                 self.assertEqual(m.attachments, [])
                 for contenido in (m.body, m.alternatives[0].content):
-                    for excluido in ('INTERNO-SINTETICO', decision.mensaje_solicitante, self.solicitud.correo, '/continuar/'):
+                    for excluido in ('INTERNO-SINTETICO', 'Acerca el frente.', self.solicitud.correo, '/continuar/'):
                         self.assertNotIn(excluido, contenido)
         self.assertEqual(sum(m.to == [DESTINO_CORRECCION_JOWALTH] for m in mail.outbox), 2)
         self.assertEqual(sum(m.to == ['audit@example.test'] for m in mail.outbox), 2)
-        self.assertTrue(any(decision.mensaje_solicitante in m.body for m in mail.outbox))
+        self.assertTrue(any('Acerca el frente.' in m.body for m in mail.outbox))
         self.solicitud = crear_solicitud(institucion=crear_institucion())
         ajena = self._crear_original('AUTOMATIC_CORRECTION', 'AUTOMATIC_CORRECTION', clave='ajena')
         self.assertFalse(ajena.copias_secundarias.filter(codigo_mensaje='INSTITUTIONAL_CORRECTION').exists())
