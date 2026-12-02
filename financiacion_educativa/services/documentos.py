@@ -156,6 +156,11 @@ def registrar_documento(
         EstadoSolicitudFinanciacion.CORRECTION_REQUIRED,
     }:
         raise ValidationError('La solicitud no admite cargas documentales.')
+    if actor and tipo in TIPOS_CAPTURA_CAMARA and solicitud.estado == EstadoSolicitudFinanciacion.CORRECTION_REQUIRED:
+        from .mensajes_correccion import correccion_vigente
+        correccion = correccion_vigente(solicitud)
+        if correccion and (tipo not in correccion[1] or (reemplaza_a and reemplaza_a.cargado_en > correccion[0])):
+            raise ValidationError('Esta cara ya está conservada y no requiere otra carga.')
     _validar_tipo_y_participante(solicitud, tipo, participante)
 
     if archivo:

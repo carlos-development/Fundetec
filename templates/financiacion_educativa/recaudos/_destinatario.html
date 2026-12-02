@@ -1,0 +1,9 @@
+{% load recaudo_format %}
+<div class="edu-reparto-destinatario" role="group" aria-label="{{ destinatario }}">
+    <strong class="edu-reparto-nombre">{{ destinatario }}</strong>
+    <dl class="edu-reparto-total"><dt>Total</dt><dd>{{ total|cop_recaudo }}</dd></dl>
+    <dl class="edu-reparto-rubros">
+        <div><dt>Capital</dt><dd>{{ capital|cop_recaudo }}</dd></div>
+        <div><dt>Interés{% if tasa or tasa == 0 %} <span class="edu-reparto-tasa">· {{ tasa|porcentaje_recaudo }} %</span>{% endif %}</dt><dd>{{ interes|cop_recaudo }}</dd></div>
+    </dl>
+</div>

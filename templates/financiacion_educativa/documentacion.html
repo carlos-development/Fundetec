@@ -24,6 +24,7 @@
                         {% if correccion_ingresos_omitible %}
                             Revisa los requisitos pendientes indicados abajo. Puedes continuar sin aportar soporte de ingresos.
                         {% else %}{{ ultima_decision.mensaje_solicitante }}{% endif %}
+                        {% if indicaciones %}<ul>{% for etiqueta, guia in indicaciones %}<li><strong>{{ etiqueta }}</strong>{% if guia %} · {{ guia }}{% endif %}</li>{% endfor %}</ul>{% endif %}
                     </div>
                 {% elif solicitud.estado == "APPROVED" %}
                     <div class="alert-info" role="status">

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.db.models import Exists, OuterRef, Q
@@ -12,9 +13,11 @@ CENTAVO = Decimal('0.01')
 
 
 def cargar_convenios(datos):
-    consulta = ConvenioRepartoInteresEducativo.objects.filter(
-        vigente_desde__lte=datos['hasta'], vigente_hasta__gte=datos['desde'],
-    )
+    consulta = ConvenioRepartoInteresEducativo.objects.all()
+    if datos.get('hasta'):
+        consulta = consulta.filter(vigente_desde__lte=datos['hasta'])
+    if datos.get('desde'):
+        consulta = consulta.filter(vigente_hasta__gte=datos['desde'])
     if datos.get('institucion'):
         consulta = consulta.filter(institucion_id=datos['institucion'])
     por_institucion = defaultdict(list)
@@ -37,6 +40,46 @@ def _partes(importe, aprobado):
     return {'aprobado': aprobado, 'institucion': importe - aprobado}
 
 
+@dataclass
+class Distribucion:
+    capital_institucion: Decimal = CERO
+    capital_aprobado: Decimal = CERO
+    interes_institucion: Decimal = CERO
+    interes_aprobado: Decimal = CERO
+
+    @property
+    def total_institucion(self):
+        return self.capital_institucion + self.interes_institucion
+
+    @property
+    def total_aprobado(self):
+        return self.capital_aprobado + self.interes_aprobado
+
+    @property
+    def total(self):
+        return self.total_institucion + self.total_aprobado
+
+    def sumar(self, otra):
+        self.capital_institucion += otra.capital_institucion
+        self.capital_aprobado += otra.capital_aprobado
+        self.interes_institucion += otra.interes_institucion
+        self.interes_aprobado += otra.interes_aprobado
+
+
+@dataclass(frozen=True)
+class Recuperacion:
+    programa: Decimal
+    anterior: Decimal
+
+    def recuperado(self, capital):
+        return min(self.programa, self.anterior + capital)
+
+    def repartir(self, capital, interes, convenio, interes_previo=CERO):
+        institucion = self.recuperado(capital) - self.recuperado(CERO)
+        aprobado = _parte_aprobado(interes_previo + interes, convenio) - _parte_aprobado(interes_previo, convenio)
+        return Distribucion(institucion, capital - institucion, interes - aprobado, aprobado)
+
+
 def tiene_aplicacion_registrada():
     return Q(aplicacion__isnull=False) | Exists(MovimientoLibroEducativo.objects.filter(
         ingreso_id=OuterRef('pk'),
@@ -54,15 +97,29 @@ def repartir_cuotas(ingreso, convenios):
         return
 
     # Round once per bank movement; cumulative rounding distributes that cent total across its rows.
-    acumulado = aprobado_anterior = CERO
+    acumulado = aprobado_anterior = capital_cuotas = CERO
     for cuota in cuotas:
         interes = cuota['interes_neto']
+        if convenio.recuperar_valor_programa:
+            capital = cuota['capital_neto']
+            inicio = Recuperacion(ingreso.recuperacion.programa, ingreso.recuperacion.anterior + capital_cuotas)
+            cuota['distribucion'] = inicio.repartir(capital, interes, convenio, acumulado)
+            cuota['recuperado'] = inicio.recuperado(capital)
+            cuota['pendiente_programa'] = inicio.programa - cuota['recuperado']
+            capital_cuotas += capital
         acumulado += interes
         aprobado = _parte_aprobado(acumulado, convenio)
         cuota['reparto'] = _partes(interes, aprobado - aprobado_anterior)
         aprobado_anterior = aprobado
 
     diferencia = neto - acumulado
+    if convenio.recuperar_valor_programa and ingreso.tiene_aplicacion_registrada:
+        ingreso.distribucion = ingreso.recuperacion.repartir(ingreso.capital_neto, neto, convenio)
+        ingreso.recuperado = ingreso.recuperacion.recuperado(ingreso.capital_neto)
+        ingreso.pendiente_programa = ingreso.recuperacion.programa - ingreso.recuperado
+        if ingreso.capital_neto != capital_cuotas or diferencia or not cuotas:
+            inicio = Recuperacion(ingreso.recuperacion.programa, ingreso.recuperacion.anterior + capital_cuotas)
+            ingreso.distribucion_sin_cuota = inicio.repartir(ingreso.capital_neto - capital_cuotas, diferencia, convenio, acumulado)
     if diferencia or (not cuotas and ingreso.tiene_aplicacion_registrada):
         ingreso.mostrar_reparto_sin_cuota = True
         ingreso.reparto_sin_cuota = _partes(diferencia, _parte_aprobado(neto, convenio) - aprobado_anterior)
@@ -79,3 +136,4 @@ def acumular_reparto(mes, convenios, institucion_id, fecha, interes):
     aprobado = _parte_aprobado(interes, convenio)
     mes['reparto']['aprobado'] += aprobado
     mes['reparto']['institucion'] += interes - aprobado
+    return convenio

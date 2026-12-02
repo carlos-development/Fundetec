@@ -10,8 +10,9 @@
     class="edu-camera-app"
     data-identity-camera
     data-upload-url="{% url 'financiacion_educativa_web:capturar-identidad' solicitud.id persona %}"
-    data-requires-back="{% if requiere_reverso %}true{% else %}false{% endif %}"
-    data-initial-side="{% if not documento_frente %}frente{% elif requiere_reverso and not documento_reverso %}reverso{% else %}frente{% endif %}"
+    data-requires-back="{% if 'reverso' in caras_editables %}true{% else %}false{% endif %}"
+    data-correction-replace="{% if correccion_camara %}{% if documento_frente and 'frente' in caras_editables %}frente {% endif %}{% if documento_reverso and 'reverso' in caras_editables %}reverso{% endif %}{% endif %}"
+    data-initial-side="{% if cara_inicial_correccion %}{{ cara_inicial_correccion }}{% elif not documento_frente %}frente{% elif requiere_reverso and not documento_reverso %}reverso{% else %}frente{% endif %}"
     data-min-width="{{ captura_min_ancho }}"
     data-min-height="{{ captura_min_alto }}"
     aria-label="Captura segura de identificaci&oacute;n"
@@ -35,14 +36,14 @@
             <div class="edu-camera-side-list" aria-label="Estado de las fotograf&iacute;as">
                 <div class="edu-camera-side {% if documento_frente %}is-complete{% endif %}" data-side-status="frente">
                     <i class="bi bi-card-image" aria-hidden="true"></i>
-                    <div><strong>Frente</strong><span>{% if documento_frente %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
-                    {% if documento_frente %}<button type="button" data-camera-replace="frente">Repetir</button>{% endif %}
+                    <div><strong>Frente</strong><span>{% if correccion_camara and 'frente' in caras_editables %}Repite esta cara{% elif correccion_camara and documento_frente %}Conservada{% elif documento_frente %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
+                    {% if documento_frente and 'frente' in caras_editables %}<button type="button" data-camera-replace="frente">Repetir</button>{% endif %}
                 </div>
                 {% if requiere_reverso %}
                 <div class="edu-camera-side {% if documento_reverso %}is-complete{% endif %}" data-side-status="reverso">
                     <i class="bi bi-card-text" aria-hidden="true"></i>
-                    <div><strong>Reverso</strong><span>{% if documento_reverso %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
-                    {% if documento_reverso %}<button type="button" data-camera-replace="reverso">Repetir</button>{% endif %}
+                    <div><strong>Reverso</strong><span>{% if correccion_camara and 'reverso' in caras_editables %}Repite esta cara{% elif correccion_camara and documento_reverso %}Conservada{% elif documento_reverso %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
+                    {% if documento_reverso and 'reverso' in caras_editables %}<button type="button" data-camera-replace="reverso">Repetir</button>{% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -130,12 +131,12 @@
             <div class="edu-camera-side-list" aria-label="Estado de las fotograf&iacute;as">
                 <div class="edu-camera-side {% if documento_frente %}is-complete{% endif %}">
                     <i class="bi bi-card-image" aria-hidden="true"></i>
-                    <div><strong>Frente</strong><span>{% if documento_frente %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
+                    <div><strong>Frente</strong><span>{% if correccion_camara and 'frente' in caras_editables %}Repite esta cara{% elif correccion_camara and documento_frente %}Conservada{% elif documento_frente %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
                 </div>
                 {% if requiere_reverso %}
                 <div class="edu-camera-side {% if documento_reverso %}is-complete{% endif %}">
                     <i class="bi bi-card-text" aria-hidden="true"></i>
-                    <div><strong>Reverso</strong><span>{% if documento_reverso %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
+                    <div><strong>Reverso</strong><span>{% if correccion_camara and 'reverso' in caras_editables %}Repite esta cara{% elif correccion_camara and documento_reverso %}Conservada{% elif documento_reverso %}Capturada; pendiente de revisi&oacute;n{% else %}Pendiente de captura{% endif %}</span></div>
                 </div>
                 {% endif %}
             </div>

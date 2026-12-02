@@ -159,6 +159,12 @@ class DashboardInstitucionalConsultaTests(TestCase):
         self.assertEqual(indicadores['revision_manual'], 1)
         self.assertEqual(indicadores['firma'], 1)
         self.assertEqual(indicadores['aprobadas'], 1)
+        url_aprobadas = f'{self.listado}?estado=APPROVED'
+        self.assertContains(respuesta, f'href="{url_aprobadas}"')
+        listado = self.client.get(url_aprobadas)
+        self.assertEqual(listado.context['pagina'].paginator.count, indicadores['aprobadas'])
+        self.assertContains(listado, 'PROPIA-5')
+        self.assertNotContains(listado, 'AJENA-SECRETA')
         self.assertEqual(indicadores['rechazadas_cerradas'], 1)
         self.assertEqual(indicadores['valor_solicitado'], Decimal('700000'))
         self.assertNotContains(respuesta, ajena.referencia_externa)

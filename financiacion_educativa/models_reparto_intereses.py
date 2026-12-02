@@ -15,6 +15,9 @@ class ConvenioRepartoInteresEducativo(EvidenciaInmutable):
     vigente_desde = models.DateField()
     vigente_hasta = models.DateField()
     porcentaje_aprobado = models.DecimalField(max_digits=7, decimal_places=4)
+    recuperar_valor_programa = models.BooleanField(
+        default=False, verbose_name='Recuperar el valor original del programa con el capital aplicado',
+    )
     referencia_aprobacion = models.CharField(max_length=200)
     aprobado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     creado_en = models.DateTimeField(auto_now_add=True)

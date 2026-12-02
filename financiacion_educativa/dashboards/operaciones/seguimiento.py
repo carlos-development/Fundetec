@@ -18,6 +18,8 @@ from financiacion_educativa.services.libro_pagos import anotar_cuotas, anotar_es
 from financiacion_educativa.models_recaudos import ConciliacionRecaudoEducativo
 from financiacion_educativa.services.seguimiento_cartera import ESTADOS_RECAUDO, anotar_seguimiento, reportes_abiertos
 from .cartera import obligaciones_autorizadas
+from .reparto_intereses import cargar_convenios, Distribucion, tiene_aplicacion_registrada
+from .reporte_recaudos import construir_tablero, detallar_cuotas_aplicadas, historial_aplicado, instantanea_reparto, parametros_cohorte
 from .permissions import capacidades_operativas, requiere_permisos_operativos, PERMISO_SOLICITUDES
 
 
@@ -208,6 +210,8 @@ def seguimiento_view(request):
             estado=dict(ESTADOS_RECAUDO)[dato['estado_recaudo']],
             url=enlace('seguimiento-detalle', datos, args=[dato['solicitud_id']]))
         filas.append(dato)
+        if datos['bandeja'] == 'aplicados' and datos['vista'] == 'cuotas':
+            dato['url'] += '&cuota=' + str(fila.numero) + '#reparto-cuota'
     rapidos = []
     for nombre, dias in (('Vence hoy', 0), ('Pr\u00f3ximos 7 d\u00edas', 7), ('Pr\u00f3ximos 30 d\u00edas', 30)):
         rapidos.append({'nombre': nombre, 'url': enlace('seguimiento-cartera', datos,
@@ -225,6 +229,7 @@ def seguimiento_view(request):
 @never_cache
 @requiere_permisos_operativos(PERMISO_SOLICITUDES, recaudos.PERMISO_CONSULTAR)
 @require_GET
+@instantanea_reparto()
 def detalle_view(request, application_id):
     form = _formulario(request)
     if not form.is_valid():
@@ -255,8 +260,54 @@ def detalle_view(request, application_id):
     else:
         accion, url_accion = 'Ver obligaci\u00f3n', url_obligacion
     ingresos_libro = ConciliacionRecaudoEducativo.objects.filter(reporte__fotografia=foto)
+    cuota_reparto = None
+    detalles_reparto = []
+    total_reparto = None
+    tasas_cuota = set()
+    reparto_obligacion = None
+    convenios = cargar_convenios({'institucion': foto.solicitud.institucion_id})
+    if 'cuota' in request.GET:
+        numero = request.GET['cuota']
+        if not numero.isascii() or not numero.isdecimal() or len(numero) > 9:
+            raise Http404
+        cuota_reparto = get_object_or_404(foto.cuotas, numero=int(numero))
+        historial = {f['pk']: f['recuperacion'] for f in historial_aplicado(ingresos_libro, {})}
+        consulta_cuota = ingresos_libro.filter(
+            Q(aplicacion__cuota=cuota_reparto) | Q(movimientos_libro__lineas__cuota=cuota_reparto),
+        ).values('pk')
+        ingresos = list(anotar_ingresos(ingresos_libro.filter(pk__in=consulta_cuota)).annotate(
+            tiene_aplicacion_registrada=tiene_aplicacion_registrada(),
+        ).select_related('reporte__solicitud__institucion', 'aplicacion__cuota').order_by(
+            'fecha_efectiva', 'confirmada_en', 'pk'))
+        for ingreso in ingresos:
+            ingreso.recuperacion = historial[ingreso.pk]
+        detallar_cuotas_aplicadas(ingresos, convenios)
+        for ingreso in ingresos:
+            cuota = next((c for c in ingreso.cuotas_aplicadas if c['numero'] == cuota_reparto.numero), {})
+            # Una línea totalmente compensada aporta cero, incluso si el ingreso tiene otras cuotas.
+            distribucion = cuota.get('distribucion')
+            if not cuota and ingreso.convenio_reparto and ingreso.convenio_reparto.recuperar_valor_programa:
+                distribucion = Distribucion()
+                cuota = {'recuperado': ingreso.recuperado, 'pendiente_programa': ingreso.pendiente_programa}
+            if distribucion is not None:
+                convenio = ingreso.convenio_reparto
+                tasas_cuota.add((convenio.porcentaje_institucion, convenio.porcentaje_aprobado))
+                if total_reparto is None:
+                    total_reparto = Distribucion()
+                total_reparto.sumar(distribucion)
+            detalles_reparto.append((ingreso, cuota, distribucion))
+    elif any(c.recuperar_valor_programa for c in convenios[foto.solicitud.institucion_id]):
+        reparto_obligacion = construir_tablero(ingresos_libro, {'estado': 'CONFIRMED'}, convenios)
+    regreso_tablero = None
+    if request.GET.get('origen') == 'tablero':
+        filtros = parametros_cohorte(request.GET)
+        filtros['page'] = datos['page']
+        regreso_tablero = reverse('financiacion_educativa_web:operaciones:tablero-recaudos') + '?' + filtros.urlencode() + '#movimientos'
     return render(request, 'financiacion_educativa/dashboards/operaciones/seguimiento_detalle.html',
         _contexto(request, fotografia=foto, pendientes=pendientes, abiertos=abiertos,
+            cuota_reparto=cuota_reparto, detalles_reparto=detalles_reparto, total_reparto=total_reparto,
+            tasas_cuota=tasas_cuota.pop() if len(tasas_cuota) == 1 else None,
+            reparto_obligacion=reparto_obligacion, regreso_tablero=regreso_tablero,
             resumen_libro=resumen_ingresos(ingresos_libro),
             proyeccion_libro=foto.estado_actual_libro if foto.estado_actual_libro and foto.estado_actual_libro['proyectado'] else None,
             libro_proyectado=foto.movimientos_libro.exists(),

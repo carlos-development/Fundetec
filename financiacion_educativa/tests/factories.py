@@ -38,6 +38,7 @@ def crear_solicitud(
     referencia='REF-001',
     usuario=None,
     correo=None,
+    plazo_meses=12,
 ):
     institucion = institucion or crear_institucion()
     correo_solicitud = correo or (
@@ -60,7 +61,7 @@ def crear_solicitud(
             correo=correo_solicitud,
             direccion='Calle 10 # 20-30',
             valor_plan=Decimal('1000000.00'),
-            plazo_meses=12,
+            plazo_meses=plazo_meses,
             nombre_curso='Tecnico en Sistemas',
             tipo_curso='TECNICO',
             correlation_id=f'corr-{referencia}',

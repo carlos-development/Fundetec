@@ -418,7 +418,7 @@
         }
     }
 
-    function createBrowserCamera(video, canvas, browserWindow) {
+    function createBrowserCamera(video, canvas, browserWindow, guide) {
         const mediaDevices = browserWindow.navigator.mediaDevices;
         const ImageCaptureClass = browserWindow.ImageCapture;
 
@@ -482,7 +482,7 @@
                 return track.applyConstraints({ advanced: [{ zoom: value }] });
             },
             capture: async function (session) {
-                if (ImageCaptureClass) {
+                if (!guide && ImageCaptureClass) {
                     try {
                         const blob = await new ImageCaptureClass(session.track).takePhoto();
                         const size = await dimensions(blob);
@@ -494,9 +494,30 @@
                 if (!video.videoWidth || !video.videoHeight) {
                     throw new Error('Video not ready');
                 }
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+                let x = 0, y = 0, width = video.videoWidth, height = video.videoHeight;
+                if (guide) {
+                    const view = video.getBoundingClientRect();
+                    const frame = guide.getBoundingClientRect();
+                    if (!view.width || !view.height || !frame.width || !frame.height) {
+                        throw new Error('Camera guide not ready');
+                    }
+                    // The live preview uses object-fit: cover with a centered image.
+                    const scale = Math.max(view.width / width, view.height / height);
+                    const offsetX = (width * scale - view.width) / 2;
+                    const offsetY = (height * scale - view.height) / 2;
+                    const left = Math.max(0, frame.left - view.left);
+                    const top = Math.max(0, frame.top - view.top);
+                    const right = Math.min(view.width, frame.right - view.left);
+                    const bottom = Math.min(view.height, frame.bottom - view.top);
+                    x = Math.round((left + offsetX) / scale);
+                    y = Math.round((top + offsetY) / scale);
+                    width = Math.round((right + offsetX) / scale) - x;
+                    height = Math.round((bottom + offsetY) / scale) - y;
+                    if (width < 1 || height < 1) throw new Error('Empty camera guide');
+                }
+                canvas.width = width;
+                canvas.height = height;
+                canvas.getContext('2d').drawImage(video, x, y, width, height, 0, 0, width, height);
                 const blob = await new Promise(function (resolve, reject) {
                     canvas.toBlob(function (value) {
                         if (value) resolve(value);
@@ -532,11 +553,11 @@
             return side === 'frente'
                 ? {
                     title: 'Fotografia el frente de tu documento',
-                    help: 'Incluye los cuatro bordes, evita reflejos y manten el documento enfocado.'
+                    help: 'Acerca la cédula hasta llenar el marco con las cuatro esquinas visibles. Evita reflejos.'
                 }
                 : {
                     title: 'Ahora fotografia el reverso',
-                    help: 'Gira el documento e incluye los cuatro bordes dentro del marco.'
+                    help: 'Gira la cédula y llena el marco con el reverso. Deja a la vista las cuatro esquinas.'
                 };
         }
 
@@ -588,7 +609,7 @@
                         || photo.height < Number(root.dataset.minHeight || 500));
                 quality.textContent = lowResolution
                     ? 'La resolucion parece baja. Revisa que el texto sea legible antes de usar la foto.'
-                    : 'Revisa que el documento completo y sus textos sean legibles.';
+                    : 'Comprueba que puedas leer los datos y ver las cuatro esquinas. Si la foto está borrosa o tiene reflejos, toca Repetir.';
             },
             releasePreview: function () {
                 previewManager.release();
@@ -647,7 +668,7 @@
         const canvas = root.querySelector('[data-camera-canvas]');
         const view = createDomView(root, browserWindow);
         const controller = new CameraFlowController({
-            camera: createBrowserCamera(video, canvas, browserWindow),
+            camera: createBrowserCamera(video, canvas, browserWindow, root.querySelector('.edu-camera-id-frame')),
             uploader: createUploader(root, browserWindow),
             view: view,
             secureContext: browserWindow.isSecureContext,
@@ -666,6 +687,11 @@
             button.addEventListener('click', function () { controller.repeat(); });
         });
         root.querySelector('[data-camera-use]').addEventListener('click', function () {
+            const reemplazos = (root.dataset.correctionReplace || '').trim().split(/\s+/);
+            if (reemplazos.includes(controller.side) && controller.replacementSide !== controller.side) {
+                if (!browserWindow.confirm('¿Reemplazar la foto anterior de esta cara?')) return;
+                controller.replacementSide = controller.side;
+            }
             controller.upload();
         });
         root.querySelector('[data-camera-upload-retry]').addEventListener('click', function () {

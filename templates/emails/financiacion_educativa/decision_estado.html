@@ -5,6 +5,7 @@
   {% include "emails/financiacion_educativa/_status_badge.html" with badge_text=status_label badge_background=status_background badge_color=status_color %}
   <h1 class="email-title" style="margin:0 0 14px;font-size:26px;line-height:32px;font-weight:800;color:#0B2E59;">{{ title }}</h1>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 22px;background-color:{{ status_background }};border-left:4px solid {{ status_border }};border-radius:6px;"><tr><td style="padding:15px 18px;color:#081F3D;font-size:15px;line-height:23px;">{{ message }}</td></tr></table>
+  {% if indicaciones %}<ul>{% for etiqueta, guia in indicaciones %}<li><strong>{{ etiqueta }}</strong>{% if guia %} · {{ guia }}{% endif %}</li>{% endfor %}</ul>{% endif %}
   <p style="margin:0 0 8px;font-size:13px;line-height:20px;font-weight:700;color:#8A97A8;text-transform:uppercase;letter-spacing:0.5px;">Siguiente paso</p>
   <p style="margin:0;font-size:15px;line-height:23px;color:#5B6B82;">{{ next_step }}</p>
   {% if correction_url %}<p style="margin:20px 0;"><a href="{{ correction_url }}" style="display:inline-block;padding:14px 20px;background:#0B2E59;color:#ffffff;text-decoration:none;border-radius:6px;">{{ correction_cta }}</a></p>{% endif %}

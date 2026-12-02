@@ -431,6 +431,24 @@ class RevisionOperativaTests(TestCase):
         }
         self.assertFalse(requisitos['STUDENT_ID_FRONT'])
 
+    def test_ilegible_guia_editada_conserva_reverso(self):
+        from financiacion_educativa.admin import DecisionRevisionAdminForm
+        form = DecisionRevisionAdminForm({'tipo': 'CORRECTION_REQUESTED', 'motivo': 'UNREADABLE_DOCUMENT',
+            'requisitos_pendientes': ['STUDENT_ID_FRONT'], 'guia_STUDENT_ID_FRONT': 'Acerca el frente de prueba.',
+            'guia_STUDENT_ID_BACK': 'Texto no solicitado.'})
+        self.assertTrue(form.is_valid(), form.errors)
+        decision = decidir_solicitud(solicitud=self.solicitud, actor=self.revisor, **form.cleaned_data)
+        self.assertEqual(decision.indicaciones_por_cara, {'STUDENT_ID_FRONT': 'Acerca el frente de prueba.'})
+        self.client.force_login(self.propietario)
+        portal = self.client.get(reverse('financiacion_educativa_web:documentacion', args=[self.solicitud.pk]))
+        self.assertContains(portal, 'Acerca el frente de prueba.')
+        self.assertNotContains(portal, 'Texto no solicitado.')
+        reverso = self.solicitud.documentos.get(tipo='STUDENT_ID_BACK', activo=True)
+        with self.assertRaises(ValidationError):
+            reemplazar_documento(documento=reverso, archivo=jpeg('qa.jpg', b'otra-cara'),
+                actor=self.propietario, origen_captura=OrigenCapturaDocumento.CAMERA)
+        self.assertTrue(self.solicitud.documentos.filter(pk=reverso.pk, activo=True).exists())
+
     def test_correccion_exige_reemplazo_posterior_antes_de_reenviar(self):
         self._decidir(
             TipoDecisionRevisionEducativa.CORRECTION_REQUESTED,

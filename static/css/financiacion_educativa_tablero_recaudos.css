@@ -321,7 +321,7 @@
 
 .collections-breakdown-values {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     gap: 10px;
     margin: 10px 0 6px;
 }
@@ -348,13 +348,13 @@
 
 .collections-breakdown .collections-note { font-size: .8125rem; }
 
-.collections-distribution dl {
+.collections-distribution > dl {
     display: grid;
     gap: 8px;
     margin: 10px 0 0;
 }
 
-.collections-distribution dl > div {
+.collections-distribution > dl > div {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -362,8 +362,8 @@
     align-items: baseline;
 }
 
-.collections-distribution dt { color: var(--edu-muted); font-size: .875rem; }
-.collections-distribution dd { margin: 0; color: var(--edu-night); font-size: .875rem; font-weight: 600; }
+.collections-distribution > dl dt { color: var(--edu-muted); font-size: .875rem; }
+.collections-distribution > dl dd { margin: 0; color: var(--edu-night); font-size: .875rem; font-weight: 600; }
 
 .collections-history:not([open]) .collections-table-scroll { display: none; }
 
@@ -613,16 +613,16 @@
 .collections-distribution .payment-icon { color: #8ee9e5; }
 .collections-distribution .distribution-base { margin: 12px 0 20px; }
 .collections-distribution .distribution-base strong { margin-inline-start: .4em; color: white; }
-.collections-distribution dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.collections-distribution dl > div {
+.collections-distribution > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.collections-distribution > dl > div {
     display: block;
     min-width: 0;
     padding-block: 12px;
     border-top: 4px solid #80e1e1;
 }
-.collections-distribution dl > div + div { border-color: #ffe269; }
-.collections-distribution dt { color: #d4e6ef; }
-.collections-distribution dd { margin-top: 7px; color: white; font-size: clamp(1.05rem, 2vw, 1.85rem); overflow-wrap: anywhere; }
+.collections-distribution > dl > div + div { border-color: #ffe269; }
+.collections-distribution > dl dt { color: #d4e6ef; }
+.collections-distribution > dl dd { margin-top: 7px; color: white; font-size: clamp(1.05rem, 2vw, 1.85rem); overflow-wrap: anywhere; }
 .distribution-rate { display: block; font-variant-numeric: tabular-nums; }
 .collections-distribution .distribution-rate { color: white; font-weight: 700; }
 .collections-distribution a { display: inline-block; padding-block: 10px; color: #a1f0ec; }

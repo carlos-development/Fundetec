@@ -6,6 +6,7 @@
     {{ block.super }}
     <link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">
     <link rel="stylesheet" href="{% static 'css/financiacion_educativa_tablero_recaudos.css' %}">
+    <link rel="stylesheet" href="{% static 'css/financiacion_educativa_reparto.css' %}">
 {% endblock %}
 {% block body_class %}{{ block.super }} education-collections-shell{% endblock %}
 {% block operations_content %}
@@ -46,18 +47,27 @@
 
     {% if not form.errors %}
     <div class="collections-analysis">
-        <section class="collections-panel collections-distribution" aria-labelledby="interest-distribution-title">
-            <h2 id="interest-distribution-title">{% include 'financiacion_educativa/recaudos/_icono.html' with icono='diagram-split' only %} Distribución de intereses</h2>
-            <p class="distribution-base">Interés neto aplicado <strong>{{ totales.intereses|cop_recaudo }}</strong></p>
-            {% if reparto_periodo and interes_sin_convenio %}<p class="distribution-covered">Base con convenio <strong>{{ interes_con_convenio|cop_recaudo }}</strong></p>{% endif %}
+        <section class="collections-panel collections-distribution{% if distribucion_periodo %} is-composed{% endif %}" aria-labelledby="interest-distribution-title">
+            {% if distribucion_periodo %}
+                {% for indicador in indicadores %}{% if indicador.codigo == 'APPLIED' %}
+                    {% include 'financiacion_educativa/recaudos/_distribucion.html' with oscuro=True titulo="Aplicaciones con convenio" reparto=distribucion_periodo nombre=form.nombre_institucion tasa_institucion=tasa_institucion tasa_aprobado=tasa_aprobado programa=valor_programas recuperado=recuperado_programas pendiente=pendiente_programas accion_url=indicador.url accion="Ver aplicaciones del período" only %}
+                {% endif %}{% endfor %}
+                {% if capital_sin_convenio %}<p>Capital fuera del convenio de reparto: {{ capital_sin_convenio|cop_recaudo }}</p>{% endif %}
+            {% else %}
+                <h2 id="interest-distribution-title">{% include 'financiacion_educativa/recaudos/_icono.html' with icono='diagram-split' only %} Distribución de intereses</h2>
+                <p class="distribution-base">Interés neto aplicado <strong>{{ totales.intereses|cop_recaudo }}</strong></p>
+            {% endif %}
+            {% if reparto_periodo and interes_sin_convenio %}<p>Base con convenio <strong>{{ interes_con_convenio|cop_recaudo }}</strong></p>{% endif %}
+            {% if not distribucion_periodo or reparto_periodo.institucion != distribucion_periodo.interes_institucion or reparto_periodo.aprobado != distribucion_periodo.interes_aprobado %}
             <dl>
                 {% include 'financiacion_educativa/recaudos/_partes_interes.html' with partes=reparto_periodo tasa_aprobado=tasa_aprobado tasa_institucion=tasa_institucion nombre_institucion=form.nombre_institucion only %}
             </dl>
+            {% endif %}
             {% if varias_tasas %}<p>El período incluye distintos porcentajes de convenio. Consulta cada movimiento.</p>{% endif %}
             {% if interes_sin_convenio %}<p>Intereses sin política aprobada {{ interes_sin_convenio|cop_recaudo }}</p>{% endif %}
-            {% for indicador in indicadores %}{% if indicador.codigo == 'APPLIED' %}
+            {% if not distribucion_periodo %}{% for indicador in indicadores %}{% if indicador.codigo == 'APPLIED' %}
                 <a href="{{ indicador.url }}">Ver aplicaciones del período <span aria-hidden="true">↗</span></a>
-            {% endif %}{% endfor %}
+            {% endif %}{% endfor %}{% endif %}
         </section>
         <section class="collections-panel collections-breakdown" aria-labelledby="applied-split-title">
             <div class="collections-section-heading">
@@ -199,19 +209,28 @@
                                     {% else %}
                                         <span class="collections-status is-pending">Abono parcial &middot; Cuota {{ cuota.numero }}</span>
                                     {% endif %}
-                                    <dl class="collections-installment-shares">
+                                    {% if cuota.distribucion %}
+                                    <details><summary>Ver reparto de la cuota</summary>
+                                    {% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo=ingreso.convenio_reparto.version reparto=cuota.distribucion nombre=ingreso.reporte.solicitud.institucion.nombre_comercial tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado programa=ingreso.recuperacion.programa recuperado=cuota.recuperado pendiente=cuota.pendiente_programa only %}
+                                    </details>
+                                    {% else %}<dl class="collections-installment-shares">
                                         {% include 'financiacion_educativa/recaudos/_partes_interes.html' with partes=cuota.reparto tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion nombre_institucion=ingreso.reporte.solicitud.institucion.nombre_comercial only %}
-                                    </dl>
+                                    </dl>{% endif %}
+                                    {% if perms.financiacion_educativa.consultar_solicitudes_operativas %}<a href="{% url 'financiacion_educativa_web:operaciones:seguimiento-detalle' ingreso.reporte.solicitud_id %}?bandeja=aplicados&amp;cuota={{ cuota.numero }}&amp;origen=tablero&amp;{{ querystring }}&amp;page={{ pagina.number }}#reparto-cuota">Ver cuota {{ cuota.numero }} en Cartera</a>{% endif %}
                                 </div>
                             {% empty %}{% if ingreso.aplicado_neto %}
                                 <span class="collections-status is-applied">Aplicación contabilizada</span>
                             {% endif %}{% endfor %}
-                            {% if ingreso.mostrar_reparto_sin_cuota %}
+                            {% if ingreso.distribucion_sin_cuota %}
+                                {% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo="Reparto sin cuota vigente" reparto=ingreso.distribucion_sin_cuota nombre=ingreso.reporte.solicitud.institucion.nombre_comercial tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado programa=ingreso.recuperacion.programa recuperado=ingreso.recuperado pendiente=ingreso.pendiente_programa only %}
+                            {% elif ingreso.mostrar_reparto_sin_cuota %}
                                 <dl class="collections-installment-shares">
                                     {% include 'financiacion_educativa/recaudos/_partes_interes.html' with partes=ingreso.reparto_sin_cuota tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion nombre_institucion=ingreso.reporte.solicitud.institucion.nombre_comercial only %}
                                 </dl>
                             {% endif %}
                             {% if ingreso.disponible_libro %}
+                                {% if not ingreso.tiene_aplicacion_registrada %}<span>Ingreso sin aplicar</span>{% endif %}
+                                {% if ingreso.tiene_aplicacion_registrada and not ingreso.aplicado_neto and not ingreso.convenio_reparto %}<span>Aplicación neta en cero · Sin política aprobada</span>{% endif %}
                                 <span class="collections-status is-pending">Sin destino {{ ingreso.disponible_libro|cop_recaudo }}</span>
                             {% endif %}
                             <a class="collections-book" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' ingreso.pk %}">Ver libro</a>

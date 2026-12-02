@@ -15,6 +15,8 @@ test('Seguimiento operativo y estudiante con navegacion nativa', async t => {
     async function capture(name, current = page) {
         for (const width of [375, 390, 1440]) {
             await current.setViewportSize({ width, height: width > 700 ? 1000 : 844 });
+            // Load the GET view at the target width, including when page scripts are disabled.
+            await current.reload();
             await current.evaluate(() => window.scrollTo(0, 0));
             assert.equal(await current.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name}: overflow ${width}`);
             assert.equal(await current.locator('.edu-navbar-logo img').evaluate(img => img.complete && img.naturalWidth > 0), true);
@@ -32,7 +34,21 @@ test('Seguimiento operativo y estudiante con navegacion nativa', async t => {
         assert.equal((await page.locator('#followup-total').innerText()).startsWith(item.count), true);
     }
     await page.goto(base + process.env.EDU_FOLLOWUP_PATH);
+    for (const [label, id] of [
+        ['Ver resultados', 'listado-cartera'],
+        ['Cambiar de bandeja', 'bandejas-cartera'],
+        ['Editar filtros', 'filtros-cartera'],
+    ]) {
+        await page.getByRole('link', { name: label, exact: true }).press('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement.id), id);
+        const visible = await page.locator('#' + id).evaluate(target => {
+            const rect = target.getBoundingClientRect();
+            return target.contains(document.elementFromPoint(rect.left + 12, rect.top + 8));
+        });
+        assert.ok(visible, label);
+    }
     await page.locator('#id_institucion').selectOption(process.env.EDU_FOLLOWUP_INSTITUTION);
+    await page.locator('.edu-dashboard-advanced-filters > summary').press('Enter');
     await page.locator('#id_estado_operativo').selectOption('INCOME');
     await page.getByRole('button', { name: 'Consultar', exact: true }).click();
     await page.getByRole('link', { name: 'Por obligaci\u00f3n', exact: true }).click();

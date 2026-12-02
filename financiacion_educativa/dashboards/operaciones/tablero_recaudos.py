@@ -11,13 +11,14 @@ from financiacion_educativa.web.recaudos import _contexto, _habilitado
 from .permissions import requiere_permisos_operativos
 from .reparto_intereses import cargar_convenios, tiene_aplicacion_registrada
 from .reporte_recaudos import (
-    CERO, cohorte_bancaria, construir_tablero, detallar_cuotas_aplicadas, filtrar_segmento, parametros_cohorte,
+    CERO, cohorte_bancaria, construir_tablero, detallar_cuotas_aplicadas, filtrar_segmento, instantanea_reparto, parametros_cohorte,
 )
 
 
 @never_cache
 @requiere_permisos_operativos(PERMISO_CONSULTAR)
 @require_GET
+@instantanea_reparto()
 def tablero_view(request):
     _habilitado()
     hoy = timezone.localdate()
@@ -39,6 +40,8 @@ def tablero_view(request):
     pagina = Paginator(listado.annotate(tiene_aplicacion_registrada=tiene_aplicacion_registrada()).select_related(
         'reporte__solicitud__institucion', 'aplicacion__cuota').order_by(
         '-fecha_efectiva', '-confirmada_en', 'pk'), 25).get_page(request.GET.get('page'))
+    for ingreso in pagina:
+        ingreso.recuperacion = tablero['recuperaciones'].get(ingreso.pk)
     detallar_cuotas_aplicadas(pagina, convenios)
     return render(request, 'financiacion_educativa/recaudos/tablero.html', {
         **contexto, **tablero, 'pagina': pagina, 'total_listado': total_listado,

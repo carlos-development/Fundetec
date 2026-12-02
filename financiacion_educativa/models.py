@@ -2723,6 +2723,7 @@ class DecisionRevisionEducativa(ModeloInmutableMixin, models.Model):
     mensaje_solicitante = models.CharField(max_length=500, blank=True)
     observacion_interna = models.CharField(max_length=1000, blank=True)
     requisitos_pendientes = models.JSONField(default=list, blank=True)
+    indicaciones_por_cara = models.JSONField(default=dict, blank=True)
     fotografia_financiera = models.ForeignKey(
         CondicionesFinancieras,
         on_delete=models.PROTECT,

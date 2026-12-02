@@ -1,0 +1,81 @@
+/* El contenedor también se usa en las celdas del respaldo, más estrechas que la página. */
+.edu-reparto {
+    --reparto-fondo: #fff;
+    --reparto-texto: #102e43;
+    --reparto-secundario: #405b70;
+    --reparto-linea: #cddde2;
+    --reparto-institucion: #087286;
+    --reparto-aprobado: #b88209;
+    container-type: inline-size;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+}
+.edu-reparto-oscuro {
+    --reparto-fondo: #102e43;
+    --reparto-texto: white;
+    --reparto-secundario: #d4e6ef;
+    --reparto-linea: #507080;
+    --reparto-institucion: #80e1e1;
+    --reparto-aprobado: #ffe269;
+}
+.edu-reparto-panel, .edu-reparto-recuperacion {
+    padding: clamp(1rem, 3cqi, 1.75rem);
+    border: 1px solid var(--reparto-linea);
+    border-radius: 1rem;
+    background: var(--reparto-fondo);
+    color: var(--reparto-texto);
+}
+.edu-reparto-cabecera, .edu-reparto-saldos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+.edu-reparto-cabecera { padding-bottom: .8rem; border-bottom: 1px solid var(--reparto-linea); }
+.edu-reparto .edu-reparto-caption, .edu-reparto-base span { color: var(--reparto-secundario); font-size: .875rem; margin: 0; }
+.edu-reparto-base strong { display: block; font-size: clamp(1.15rem, 2.8cqi, 1.5rem); line-height: 1.25; }
+.edu-reparto-partes { display: grid; gap: 1rem clamp(1rem, 4cqi, 2.5rem); margin: 1rem 0; }
+.edu-reparto-destinatario {
+    --reparto-acento: var(--reparto-institucion);
+    display: grid;
+    align-content: start;
+    min-width: 0;
+}
+.edu-reparto-destinatario + .edu-reparto-destinatario { --reparto-acento: var(--reparto-aprobado); }
+.edu-reparto-nombre { font-size: 1rem; overflow-wrap: anywhere; }
+.edu-reparto-nombre::before {
+    content: ""; display: inline-block; width: .55rem; height: .55rem;
+    margin-inline-end: .45rem; border-radius: 50%; background: var(--reparto-acento);
+}
+.edu-reparto .edu-reparto-total { margin: .2rem 0 .6rem; }
+.edu-reparto-total dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.edu-reparto-total dd { margin: 0; font-size: clamp(1.55rem, 4.4cqi, 2.5rem); font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+.edu-reparto .edu-reparto-rubros { margin: 0; padding-top: .5rem; border-top: 2px solid var(--reparto-acento); }
+.edu-reparto-rubros > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .1rem .5rem; }
+.edu-reparto-rubros > div + div { margin-top: .3rem; }
+.edu-reparto-rubros dt, .edu-reparto-tasa { color: var(--reparto-secundario); font-size: .875rem; }
+.edu-reparto-tasa { white-space: nowrap; }
+.edu-reparto-rubros dd { margin: 0 0 0 auto; font-size: .9375rem; font-weight: 650; }
+.edu-reparto .edu-reparto-recuperacion { background: white; border-color: #cddde2; color: #102e43; margin-top: .75rem; }
+.edu-reparto-recuperacion > strong { display: block; font-size: 1.05rem; }
+.edu-reparto-saldos p { font-size: .875rem; color: #405b70; margin: 0; }
+.edu-reparto-saldos b { color: #102e43; }
+.edu-reparto-recuperacion progress { appearance: none; display: block; width: 100%; height: .4rem; margin: .65rem 0 .4rem; overflow: hidden; border: 0; border-radius: 1rem; background: #dbe5e9; }
+.edu-reparto-recuperacion progress::-webkit-progress-bar { background: #dbe5e9; }
+.edu-reparto-recuperacion progress::-webkit-progress-value { background: #167d7c; }
+.edu-reparto-recuperacion progress::-moz-progress-bar { background: #167d7c; }
+@container (min-width: 27rem) {
+    .edu-reparto-partes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .edu-reparto-destinatario { grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+    .edu-reparto-base { text-align: end; }
+}
+.collections-distribution.is-composed { padding: 0; background: transparent; color: #102e43; }
+.collections-distribution.is-composed > p, .collections-distribution.is-composed > dl { margin: .75rem 0; }
+.collections-distribution.is-composed > dl :is(dt, dd, .distribution-rate) { color: #102e43; }
+.edu-reparto-cuota { min-width: 0; scroll-margin-top: 7rem; }
+.edu-reparto-cuota article { margin-block: .75rem; }
+.edu-reparto-cuota a { display: inline-block; padding-block: .4rem; color: #075e82; text-underline-offset: .2em; }
+.edu-reparto-cuota a:focus-visible, .collections-applied-installment summary:focus-visible { outline: 3px solid #087286; outline-offset: 2px; }
+.collections-applied-installment summary { cursor: pointer; }

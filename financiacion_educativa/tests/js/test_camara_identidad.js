@@ -518,3 +518,24 @@ test('recupera iPad con apariencia macOS sin clasificar portatil tactil generico
         maxTouchPoints: 1
     }), false);
 });
+
+test('recorta el marco visible sobre video cover horizontal y vertical', async () => {
+    const rect = (left, top, width, height) => ({
+        left, top, width, height, right: left + width, bottom: top + height
+    });
+    for (const [sourceWidth, sourceHeight, expected] of [
+        [1600, 1000, [550, 375, 500, 250]],
+        [800, 1600, [150, 675, 500, 250]]
+    ]) {
+        const video = { videoWidth: sourceWidth, videoHeight: sourceHeight,
+            getBoundingClientRect: () => rect(10, 20, 320, 400) };
+        const guide = { getBoundingClientRect: () => rect(70, 170, 200, 100) };
+        let draw;
+        const canvas = { getContext: () => ({drawImage: (...args) => { draw = args; }}),
+            toBlob: callback => callback({type: 'image/jpeg'}) };
+        const camera = cameraModule.createBrowserCamera(video, canvas, {navigator: {}}, guide);
+        const photo = await camera.capture({});
+        assert.deepEqual(draw, [video, ...expected, 0, 0, 500, 250]);
+        assert.deepEqual([photo.width, photo.height], [500, 250]);
+    }
+});

@@ -1,0 +1,23 @@
+{% load recaudo_format %}
+<div class="edu-reparto{% if oscuro %} edu-reparto-oscuro{% endif %}">
+    <div class="edu-reparto-panel">
+        <header class="edu-reparto-cabecera">
+            <div>{% if oscuro %}<h2 id="interest-distribution-title">{% include 'financiacion_educativa/recaudos/_icono.html' with icono='diagram-split' only %} Reparto del período</h2>{% endif %}
+                <p class="edu-reparto-caption">{{ titulo }}</p>
+            </div>
+            <div class="edu-reparto-base"><span>Total con reparto</span><strong>{{ reparto.total|cop_recaudo }}</strong></div>
+        </header>
+        <div class="edu-reparto-partes">
+            {% include 'financiacion_educativa/recaudos/_destinatario.html' with destinatario=nombre|default:"Instituciones" total=reparto.total_institucion capital=reparto.capital_institucion interes=reparto.interes_institucion tasa=tasa_institucion only %}
+            {% include 'financiacion_educativa/recaudos/_destinatario.html' with destinatario="Aprobado" total=reparto.total_aprobado capital=reparto.capital_aprobado interes=reparto.interes_aprobado tasa=tasa_aprobado only %}
+        </div>
+        {% if accion_url %}<a class="edu-reparto-accion" href="{{ accion_url }}">{{ accion }} <span aria-hidden="true">↗</span></a>{% endif %}
+    </div>
+    {% if programa != None %}
+    <div class="edu-reparto-recuperacion">
+        <strong>Recuperación del programa</strong>
+        {% if programa > 0 %}<progress value="{{ recuperado|stringformat:".2f" }}" max="{{ programa|stringformat:".2f" }}" aria-label="Recuperación acumulada del valor original del programa"></progress>{% endif %}
+        <div class="edu-reparto-saldos"><p>Capital recuperado <b>{{ recuperado|cop_recaudo }}</b> de {{ programa|cop_recaudo }}</p><p>Por recuperar <b>{{ pendiente|cop_recaudo }}</b></p></div>
+    </div>
+    {% endif %}
+</div>
