@@ -29,6 +29,7 @@ from financiacion_educativa.choices import (
     TipoEventoInvitacion,
 )
 from financiacion_educativa.models import (
+    ConfiguracionAnexoMatriculaEducativa,
     DestinatarioNotificacionInstitucionalEducativa,
     EnlaceCapturaMovil,
     EntregaCorreoEstadoSolicitud,
@@ -70,7 +71,9 @@ EVENTOS_AUDITABLES_ESTUDIANTE = frozenset({
     TipoEventoCorreoEducativo.AUTOMATIC_CORRECTION,
     TipoEventoCorreoEducativo.AUTOMATIC_CONTINUATION,
 })
+DESTINO_CORRECCION_JOWALTH = 'direcciondeoperaciones@fundetec.edu.co'
 CODIGOS_COPIA = frozenset({
+    CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
     CodigoMensajeCorreoEducativo.AUDIT_COPY,
     CodigoMensajeCorreoEducativo.INSTITUTIONAL_INITIAL_NOTIFICATION,
 })
@@ -203,6 +206,10 @@ def crear_intencion_correo(
             raise ValidationError('El correo original aun no esta confirmado como SENT.')
         if correo_origen.solicitud_id != solicitud.pk:
             raise ValidationError('La copia y el correo original deben pertenecer a la misma solicitud.')
+        if codigo_mensaje == CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION and (
+            destinatarios != [DESTINO_CORRECCION_JOWALTH] or not _correccion_institucional_habilitada(correo_origen)
+        ):
+            raise ValidationError('La corrección no admite este destino institucional.')
         if copias or contexto:
             raise ValidationError('La copia educativa no admite CC ni contexto persistido.')
     elif correo_origen is not None:
@@ -283,6 +290,7 @@ def _asunto_original(outbox):
 
 def _crear_copia_post_envio(*, original, codigo_mensaje, destinatarios):
     tipo_evento = {
+        CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION: TipoEventoCorreoEducativo.INSTITUTIONAL_CORRECTION,
         CodigoMensajeCorreoEducativo.AUDIT_COPY: (
             TipoEventoCorreoEducativo.AUDIT_COPY
         ),
@@ -300,6 +308,28 @@ def _crear_copia_post_envio(*, original, codigo_mensaje, destinatarios):
         contexto={},
         correo_origen=original,
     )
+
+
+def _correccion_institucional_habilitada(original):
+    es_correccion = original.tipo_evento == TipoEventoCorreoEducativo.AUTOMATIC_CORRECTION or (
+        original.tipo_evento == TipoEventoCorreoEducativo.REVIEW_DECISION and original.decision_id
+        and original.decision.tipo == 'CORRECTION_REQUESTED'
+    )
+    return es_correccion and ConfiguracionAnexoMatriculaEducativa.objects.filter(
+        institucion_id=original.solicitud.institucion_id, perfil='JOWALTH_ACADEMY',
+        copiar_correcciones_jowalth=True,
+    ).exists()
+
+
+@transaction.atomic
+def recuperar_copia_correccion_institucional(original_id):
+    """Crea únicamente la intención faltante del original enviado; nunca lo vuelve a despachar."""
+    original = OutboxCorreoEducativo.objects.select_for_update().get(
+        pk=original_id, estado=EstadoOutboxCorreoEducativo.SENT, correo_origen__isnull=True)
+    if not _correccion_institucional_habilitada(original):
+        raise ValidationError('El original no corresponde a una corrección institucional habilitada.')
+    return _crear_copia_post_envio(original=original, codigo_mensaje=CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
+                                  destinatarios=[DESTINO_CORRECCION_JOWALTH])
 
 
 def _programar_copias_post_envio(original):
@@ -331,6 +361,14 @@ def _programar_copias_post_envio(original):
             original.pk,
         )
 
+    try:
+        with transaction.atomic():
+            if _correccion_institucional_habilitada(original):
+                _crear_copia_post_envio(original=original, codigo_mensaje=CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
+                                        destinatarios=[DESTINO_CORRECCION_JOWALTH])
+    except Exception as error:
+        logger.error('Copia educativa omitida: outbox_id=%s codigo=CORRECTION_COPY_CREATE_FAILED clase=%s',
+                     original.pk, error.__class__.__name__)
     if original.tipo_evento != TipoEventoCorreoEducativo.INITIAL_INVITATION:
         return
     try:

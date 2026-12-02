@@ -3184,6 +3184,7 @@ class OutboxCorreoEducativo(models.Model):
                     models.Q(
                         correo_origen__isnull=False,
                         codigo_mensaje__in=[
+                            CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
                             CodigoMensajeCorreoEducativo.AUDIT_COPY,
                             CodigoMensajeCorreoEducativo.INSTITUTIONAL_INITIAL_NOTIFICATION,
                         ],
@@ -3193,6 +3194,7 @@ class OutboxCorreoEducativo(models.Model):
                     )
                     & ~models.Q(
                         codigo_mensaje__in=[
+                            CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
                             CodigoMensajeCorreoEducativo.AUDIT_COPY,
                             CodigoMensajeCorreoEducativo.INSTITUTIONAL_INITIAL_NOTIFICATION,
                         ],
@@ -3206,6 +3208,8 @@ class OutboxCorreoEducativo(models.Model):
                         codigo_mensaje=CodigoMensajeCorreoEducativo.AUDIT_COPY,
                         tipo_evento=TipoEventoCorreoEducativo.AUDIT_COPY,
                     )
+                    | models.Q(codigo_mensaje=CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
+                               tipo_evento=TipoEventoCorreoEducativo.INSTITUTIONAL_CORRECTION)
                     | models.Q(
                         codigo_mensaje=(
                             CodigoMensajeCorreoEducativo.INSTITUTIONAL_INITIAL_NOTIFICATION
@@ -3216,10 +3220,12 @@ class OutboxCorreoEducativo(models.Model):
                     )
                     | models.Q(
                         ~models.Q(codigo_mensaje__in=[
+                            CodigoMensajeCorreoEducativo.INSTITUTIONAL_CORRECTION,
                             CodigoMensajeCorreoEducativo.AUDIT_COPY,
                             CodigoMensajeCorreoEducativo.INSTITUTIONAL_INITIAL_NOTIFICATION,
                         ]),
                         ~models.Q(tipo_evento__in=[
+                            TipoEventoCorreoEducativo.INSTITUTIONAL_CORRECTION,
                             TipoEventoCorreoEducativo.AUDIT_COPY,
                             TipoEventoCorreoEducativo.INSTITUTIONAL_INITIAL_NOTIFICATION,
                         ]),
@@ -3269,6 +3275,7 @@ class ConfiguracionAnexoMatriculaEducativa(models.Model):
         ('FUNDETEC_FO_AD_005', 'Fundetec FO-AD-005 V2'),
         ('JOWALTH_ACADEMY', 'Jowalth Academy'),
     ])
+    copiar_correcciones_jowalth = models.BooleanField(default=False)
     activa = models.BooleanField(default=False)
     actualizada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, editable=False)

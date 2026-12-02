@@ -383,6 +383,7 @@ class TipoEventoCorreoEducativo(models.TextChoices):
         'AUTOMATIC_CONTINUATION',
         'Continuacion automatica',
     )
+    INSTITUTIONAL_CORRECTION = 'INSTITUTIONAL_CORRECTION', 'Copia institucional de corrección'
     AUDIT_COPY = 'AUDIT_COPY', 'Copia de auditoria'
     INSTITUTIONAL_INITIAL_NOTIFICATION = (
         'INSTITUTIONAL_INITIAL_NOTIFICATION',
@@ -408,6 +409,7 @@ class CodigoMensajeCorreoEducativo(models.TextChoices):
         'AUTOMATIC_CONTINUATION',
         'Continuacion automatica',
     )
+    INSTITUTIONAL_CORRECTION = 'INSTITUTIONAL_CORRECTION', 'Copia institucional de corrección'
     AUDIT_COPY = 'AUDIT_COPY', 'Copia de auditoria'
     INSTITUTIONAL_INITIAL_NOTIFICATION = (
         'INSTITUTIONAL_INITIAL_NOTIFICATION',
