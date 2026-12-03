@@ -24,6 +24,18 @@ El [PR #37](https://github.com/carlos-development/Fundetec/pull/37) integra Reca
 2. Completar el respaldo recurrente y verificar los diagnósticos de Operaciones.
 3. Preparar el piloto de Libro 2B con una conciliación real designada y evidencia de autorización.
 
+### Ensayo de la ventana recurrente
+
+Preparar en staging, con datos sintéticos, el ciclo de apertura, disparo y cierre descrito en el [procedimiento de respaldo recurrente](RESPALDO_RECURRENTE_FUNDETEC.md). El cierre debe ejecutarse de forma independiente, aunque se pierda la sesión que inició la apertura.
+
+| Escenario | Evidencia de aceptación |
+| --- | --- |
+| Respaldo correcto | Paquete cifrado publicado, huella verificada, escritores y temporizadores recuperan su estado inicial, `/health/` responde 200. |
+| Fallo o vencimiento del respaldo | El cierre verifica que el proceso terminó antes de reabrir escrituras. Se restaura el estado inicial y `/health/` responde 200. |
+| Disparo ausente | El cierre independiente restablece el estado inicial al terminar la ventana y `/health/` responde 200. |
+
+Registrar horas, resultado del servicio y recuperación en cada escenario. La prueba puede hacerse con almacenamiento desechable. Para activar producción quedan por validar la ventana operativa, la retención y un destino externo autorizado.
+
 ## Registro histórico
 
 Las siguientes secciones reflejan el estado al 14 de noviembre de 2026 y fechas anteriores. Las referencias al reparto pendiente, la captura móvil y las pruebas de infraestructura corresponden a esos cortes.
