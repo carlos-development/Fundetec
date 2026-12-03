@@ -34,7 +34,9 @@ Preparar en staging, con datos sintéticos, el ciclo de apertura, disparo y cier
 | Fallo o vencimiento del respaldo | El cierre verifica que el proceso terminó antes de reabrir escrituras. Se restaura el estado inicial y `/health/` responde 200. |
 | Disparo ausente | El cierre independiente restablece el estado inicial al terminar la ventana y `/health/` responde 200. |
 
-Registrar horas, resultado del servicio y recuperación en cada escenario. La prueba puede hacerse con almacenamiento desechable. Para activar producción quedan por validar la ventana operativa, la retención y un destino externo autorizado.
+**Resultado del ensayo aislado con datos sintéticos (3 de diciembre de 2026).** Los tres escenarios cumplieron los criterios de aceptación. Se comprobó la publicación y la huella del paquete exitoso. El vencimiento y el disparo ausente cerraron sin publicar paquetes. En todos los escenarios se recuperó el estado inicial y la aplicación volvió a responder HTTP 200.
+
+La programación recurrente en producción requiere confirmar la ventana, la retención y un destino externo autorizado.
 
 ## Registro histórico
 
