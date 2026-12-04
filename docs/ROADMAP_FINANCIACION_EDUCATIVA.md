@@ -1,6 +1,6 @@
 # Roadmap de financiación educativa
 
-Actualizado: 2026-12-02. Producto independiente de libranza y gestion_creditos.
+Actualizado: 2026-12-03. Producto independiente de libranza y gestion_creditos.
 El backlog legado se conserva en `archivo/legacy/`.
 
 ## Estado vigente
@@ -12,7 +12,7 @@ El backlog legado se conserva en `archivo/legacy/`.
 | Operaciones e institución | Paneles, reportes, tarjeta de aprobadas, consulta de capital a fecha de corte y seguimiento de Cartera. El PR #37 consolida las mejoras recientes. | Conciliar indicadores con sus listados y comprobar permisos por perfil. |
 | Recaudos y reparto | Reporte Bre-B, conciliación, aplicación ordinaria y reparto de intereses por convenio. El PR #37 añade la recuperación del valor del programa y su lectura en Recaudos y Cartera. | Confirmar convenio aprobado y vigente a fecha bancaria. Cotejar capital, interés neto aplicado y partes contra un movimiento real y su respaldo. |
 | Copias de corrección | El PR #36 añade una copia institucional para correcciones manuales y automáticas de Jowalth conforme a su configuración. Se conserva la auditoría global. | Verificar destinatario, estado del mensaje y entrega. Un estado `SENT` acredita el despacho registrado por la aplicación. |
-| Respaldo y monitoreo | Procedimientos de respaldo y restauración y servicio de respaldo recurrente versionado en el PR #28. | Confirmar ventana, retención y destino del respaldo. Verificar una ejecución programada y una restauración aislada. |
+| Respaldo y monitoreo | Respaldo integral restaurado en aislamiento. Programación local habilitada en producción y primer paquete del ciclo verificado tras un reintento. | Confirmar un ciclo automático completo sin intervención y acordar la retención y el destino externo. |
 | Libro 2B | Aplicaciones, compensaciones y control de piloto con conciliación designada. | Antes del primer caso productivo, contar con política aprobada, ingreso real elegible y responsables autorizados. |
 | Funciones futuras | Mora, ePayco y jerarquía explícita institución → programa → curso. | Definir necesidad y alcance antes de implementar o habilitar. |
 
@@ -20,8 +20,8 @@ El [PR #37](https://github.com/carlos-development/Fundetec/pull/37) integra Reca
 
 ## Prioridades
 
-1. Cotejar en solo lectura el convenio de reparto de Jowalth, su vigencia y la opción de recuperar capital. Si aplica a un movimiento real, contrastar las partes en Recaudos y Cartera al centavo.
-2. Completar el respaldo recurrente y verificar los diagnósticos de Operaciones.
+1. Confirmar un ciclo automático de respaldo completo y acordar la rotación local y la copia externa.
+2. Formalizar el convenio de reparto de Jowalth con su vigencia y la opción de recuperar capital. Cuando aplique a un movimiento real, contrastar las partes en Recaudos y Cartera al centavo.
 3. Preparar el piloto de Libro 2B con una conciliación real designada y evidencia de autorización.
 
 ### Ensayo de la ventana recurrente
@@ -36,7 +36,7 @@ Preparar en staging, con datos sintéticos, el ciclo de apertura, disparo y cier
 
 **Resultado del ensayo aislado con datos sintéticos (3 de diciembre de 2026).** Los tres escenarios cumplieron los criterios de aceptación. Se comprobó la publicación y la huella del paquete exitoso. El vencimiento y el disparo ausente cerraron sin publicar paquetes. En todos los escenarios se recuperó el estado inicial y la aplicación volvió a responder HTTP 200.
 
-La programación recurrente en producción requiere confirmar la ventana, la retención y un destino externo autorizado.
+La programación local de producción está habilitada. En el primer ciclo, el disparo falló antes de copiar y se publicó un paquete válido tras corregir la unidad y reintentar. Queda por verificar una corrida programada de extremo a extremo sin reintento manual. La retención y la transferencia externa se acuerdan por separado.
 
 ## Registro histórico
 
