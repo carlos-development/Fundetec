@@ -1,5 +1,4 @@
 from django.core.paginator import Paginator
-from django.db.models import Sum
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -11,7 +10,7 @@ from financiacion_educativa.web.recaudos import _contexto, _habilitado
 from .permissions import requiere_permisos_operativos
 from .reparto_intereses import cargar_convenios, tiene_aplicacion_registrada
 from .reporte_recaudos import (
-    CERO, cohorte_bancaria, construir_tablero, detallar_cuotas_aplicadas, filtrar_segmento, instantanea_reparto, parametros_cohorte,
+    cohorte_bancaria, construir_tablero, detallar_cuotas_aplicadas, filtrar_segmento, instantanea_reparto, parametros_cohorte,
 )
 
 
@@ -33,13 +32,12 @@ def tablero_view(request):
     datos = form.cleaned_data
     consulta = cohorte_bancaria(datos)
     convenios = cargar_convenios(datos)
-    tablero = construir_tablero(consulta, datos, convenios)
     listado = filtrar_segmento(consulta, datos['estado'])
-    campo = {'TO_APPLY': 'disponible_libro', 'APPLIED': 'aplicado_neto'}.get(datos['estado'], 'monto_recibido')
-    total_listado = listado.aggregate(importe=Sum(campo, default=CERO))['importe']
     pagina = Paginator(listado.annotate(tiene_aplicacion_registrada=tiene_aplicacion_registrada()).select_related(
         'reporte__solicitud__institucion', 'aplicacion__cuota').order_by(
         '-fecha_efectiva', '-confirmada_en', 'pk'), 25).get_page(request.GET.get('page'))
+    tablero = construir_tablero(consulta, datos, convenios, visibles={i.pk for i in pagina})
+    total_listado = next(i['importe'] for i in tablero['indicadores'] if i['activo'])
     for ingreso in pagina:
         ingreso.recuperacion = tablero['recuperaciones'].get(ingreso.pk)
     detallar_cuotas_aplicadas(pagina, convenios)

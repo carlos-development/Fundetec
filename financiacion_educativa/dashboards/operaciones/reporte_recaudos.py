@@ -94,11 +94,14 @@ def parametros_cohorte(datos):
     return parametros
 
 
-def historial_aplicado(consulta, datos):
+def historial_aplicado(consulta, datos, *, contrato_id=None):
     """Acumula por versión contractual antes de recortar por período o página."""
-    origen = ConciliacionRecaudoEducativo.objects.filter(
-        reporte__fotografia_id__in=consulta.order_by().values('reporte__fotografia_id'),
-    )
+    if contrato_id is None:
+        origen = ConciliacionRecaudoEducativo.objects.filter(
+            reporte__fotografia_id__in=consulta.order_by().values('reporte__fotografia_id'),
+        )
+    else:
+        origen = consulta.filter(reporte__fotografia_id=contrato_id)
     if datos.get('hasta'):
         origen = origen.filter(fecha_efectiva__lte=datos['hasta'])
     filas = anotar_ingresos(origen).annotate(registrado=tiene_aplicacion_registrada()).values(
@@ -116,16 +119,20 @@ def historial_aplicado(consulta, datos):
             yield fila
 
 
-def resumir_meses(consulta, datos, convenios):
+def resumir_meses(consulta, datos, convenios, visibles):
     por_mes = {}
     recuperaciones = {}
-    programas = {}
-    for fila in historial_aplicado(consulta, datos):
+    # El flujo llega ordenado por contrato y fecha. Solo hay que retener
+    # la última recuperación del contrato en curso, aunque abarque meses.
+    programa = contrato_anterior = None
+    valor_programas = recuperado = CERO
+    for fila in historial_aplicado(consulta, datos, contrato_id=datos.get('contrato_id')):
         fecha = fila['fecha_efectiva']
         institucion_id = fila['reporte__solicitud__institucion_id']
         recibido = fila['monto_recibido']
         recuperacion = fila['recuperacion']
-        recuperaciones[fila['pk']] = recuperacion
+        if visibles is None or fila['pk'] in visibles:
+            recuperaciones[fila['pk']] = recuperacion
         inicio = fecha.replace(day=1)
         if inicio not in por_mes:
             por_mes[inicio] = dict(mes=inicio, confirmados=CERO, pendientes=CERO, aplicados=CERO,
@@ -136,8 +143,11 @@ def resumir_meses(consulta, datos, convenios):
         capital = fila['capital_neto'].quantize(CENTAVO)
         interes = fila['interes_neto'].quantize(CENTAVO)
         contrato = fila['reporte__fotografia_id']
-        if contrato in programas:
-            programas[contrato] = (recuperacion.programa, recuperacion.recuperado(capital))
+        if contrato != contrato_anterior:
+            programa = None
+            contrato_anterior = contrato
+        if programa is not None:
+            recuperado += recuperacion.recuperado(capital) - recuperacion.recuperado(CERO)
         aplicado = capital + interes
         pendiente = recibido - aplicado
         mes['confirmados'] += recibido
@@ -151,17 +161,20 @@ def resumir_meses(consulta, datos, convenios):
         if fila['registrado']:
             convenio = acumular_reparto(mes, convenios, institucion_id, fecha, interes)
             if convenio and convenio.recuperar_valor_programa:
-                programas[contrato] = (recuperacion.programa, recuperacion.recuperado(capital))
+                if programa is None:
+                    programa = recuperacion.programa
+                    valor_programas += programa
+                    recuperado += recuperacion.recuperado(capital)
                 if mes['distribucion'] is None:
                     mes['distribucion'] = Distribucion()
                 mes['distribucion'].sumar(recuperacion.repartir(capital, interes, convenio))
             else:
                 mes['capital_sin_convenio'] += capital
-    return [por_mes[inicio] for inicio in sorted(por_mes)], recuperaciones, programas
+    return [por_mes[inicio] for inicio in sorted(por_mes)], recuperaciones, valor_programas, recuperado
 
 
-def construir_tablero(consulta, datos, convenios=None):
-    meses, recuperaciones, programas = resumir_meses(consulta, datos, convenios or {})
+def construir_tablero(consulta, datos, convenios=None, *, visibles=None):
+    meses, recuperaciones, valor_programas, recuperado = resumir_meses(consulta, datos, convenios or {}, visibles)
     campos = ('confirmados', 'pendientes', 'aplicados', 'capital', 'intereses')
     totales = {campo: sum((mes[campo] for mes in meses), CERO) for campo in campos}
     for campo in ('confirmados', 'pendientes', 'aplicados'):
@@ -184,8 +197,6 @@ def construir_tablero(consulta, datos, convenios=None):
     distribucion = Distribucion() if distribuciones else None
     for incluida in distribuciones:
         distribucion.sumar(incluida)
-    valor_programas = sum((valor for valor, _ in programas.values()), CERO)
-    recuperado = sum((capital for _, capital in programas.values()), CERO)
     return {'distribucion_periodo': distribucion, 'recuperaciones': recuperaciones,
             'valor_programas': valor_programas, 'recuperado_programas': recuperado,
             'pendiente_programas': valor_programas - recuperado,

@@ -79,6 +79,20 @@ class TableroRecaudosTests(DatosTableroRecaudos, TestCase):
     def consultar(self, **datos):
         return self.client.get(self.ruta_tablero(), {**self.rango, **datos})
 
+    def test_acotar_recuperaciones_no_recorta_el_acumulado_del_contrato(self):
+        from financiacion_educativa.dashboards.operaciones.reporte_recaudos import construir_tablero
+        convenio = self.crear_convenio(recuperar_valor_programa=True)
+        convenios = {self.institucion.pk: [convenio]}
+        consulta = type(self.aplicado).objects.filter(reporte__fotografia=self.aplicado.reporte.fotografia)
+        datos = {'estado': 'CONFIRMED'}
+        completo = construir_tablero(consulta, datos, convenios)
+        pagina = construir_tablero(consulta, datos, convenios, visibles={self.aplicado_segundo.pk})
+        self.assertEqual(list(pagina['recuperaciones']), [self.aplicado_segundo.pk])
+        self.assertEqual(pagina['recuperaciones'][self.aplicado_segundo.pk].anterior,
+                         self.aplicado.aplicacion.capital_aplicado)
+        for campo in ('meses', 'totales', 'distribucion_periodo', 'recuperado_programas', 'valor_programas'):
+            self.assertEqual(completo[campo], pagina[campo])
+
     def test_importes_y_desglose_solo_de_conciliaciones_y_aplicaciones(self):
         respuesta = self.consultar()
         self.assertEqual(respuesta.status_code, 200)
