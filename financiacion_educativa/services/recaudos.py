@@ -11,7 +11,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
-from django.db.models import F, OuterRef, Subquery
+from django.db.models import F, OuterRef, Subquery, Q
 from django.utils import timezone
 from PIL import Image
 from pypdf import PdfReader
@@ -20,7 +20,7 @@ from financiacion_educativa.models_recaudos import (
     ArchivoRecaudoEducativo, IntentoEscaneoRecaudo, CuentaRecaudoEducativa,
     ReceptorBrebEducativo, EventoReceptorBrebEducativo, ReporteRecaudoEducativo,
     ConciliacionRecaudoEducativo, RechazoReporteRecaudoEducativo,
-    normalizar_identificador_cuenta,
+    normalizar_identificador_cuenta, VinculoReporteIngreso,
 )
 from financiacion_educativa.models import SolicitudFinanciacionEducativa
 from financiacion_educativa.dashboards.operaciones.cartera import obligaciones_autorizadas
@@ -265,6 +265,63 @@ def referencia_bancaria(valor):
     return referencia
 
 
+def _cotejar_identidad(ingreso, fotografia_id, monto, fecha):
+    if (ingreso.reporte.fotografia_id, ingreso.monto_recibido, ingreso.fecha_efectiva) != (
+            fotografia_id, monto, fecha):
+        # Do not disclose the matching tenant, report or financial information.
+        raise ValidationError({'referencia': 'Conflicto bancario. El movimiento bancario ya esta conciliado. Revise obligación, versión, monto y fecha.'})
+
+
+def coincidencias_bancarias(*, fotografia, cuenta_id, monto, fecha, referencia, evidencia_id):
+    """Advisory only. Bank identity is checked again under lock by both write services."""
+    from django.db.models import BooleanField, ExpressionWrapper
+    huella = ArchivoRecaudoEducativo.objects.filter(pk=evidencia_id).values('sha256')[:1]
+    return ConciliacionRecaudoEducativo.objects.filter(
+        Q(monto_recibido=monto) | Q(evidencia_movimiento__sha256=Subquery(huella)),
+        cuenta_id=cuenta_id, reporte__fotografia=fotografia,
+    ).exclude(referencia_verificada=referencia_bancaria(referencia)).order_by(
+        ExpressionWrapper(Q(evidencia_movimiento__sha256=Subquery(huella)), output_field=BooleanField()).desc(),
+        ExpressionWrapper(Q(fecha_efectiva=fecha), output_field=BooleanField()).desc(), '-confirmada_en')
+
+
+def reportes_por_revisar(fotografia):
+    return ReporteRecaudoEducativo.objects.filter(
+        fotografia=fotografia, origen='PAYER', vinculo__isnull=True,
+        rechazo__isnull=True, conciliacion__isnull=True,
+    ).order_by('-creado_en')
+
+
+@transaction.atomic
+def vincular_reporte(*, reporte_id, ingreso_id, actor, motivo):
+    from financiacion_educativa.dashboards.operaciones.permissions import PERMISO_ACCESO
+
+    habilitados()
+    for permiso in (PERMISO_ACCESO, PERMISO_CONSULTAR, PERMISO_CONCILIAR):
+        exigir_permiso(actor, permiso)
+    sid = ReporteRecaudoEducativo.objects.values_list('solicitud_id', flat=True).get(pk=reporte_id)
+    SolicitudFinanciacionEducativa.objects.select_for_update().get(pk=sid)
+    reporte = ReporteRecaudoEducativo.objects.select_for_update().get(pk=reporte_id)
+    motivo = (motivo or '').strip()
+    if not motivo or len(motivo) > 500 or reporte.origen != 'PAYER':
+        raise ValidationError('Indique el cotejo del comprobante con el movimiento y explique diferencias.')
+    ingreso = ConciliacionRecaudoEducativo.objects.select_for_update().filter(
+        pk=ingreso_id, reporte__fotografia_id=reporte.fotografia_id, reporte__solicitud_id=sid,
+        cuenta_id=reporte.receptor.cuenta_id).first()
+    if not ingreso or hasattr(reporte, 'rechazo') or hasattr(reporte, 'conciliacion'):
+        raise ValidationError('Movimiento incompatible o reporte ya resuelto.')
+    previo = VinculoReporteIngreso.objects.filter(reporte=reporte).first()
+    if previo:
+        if (previo.ingreso_id, previo.actor_id, previo.motivo) != (ingreso.pk, actor.pk, motivo):
+            raise ValidationError('El reporte ya tiene una asociación diferente.')
+        return previo, True
+    archivos = ArchivoRecaudoEducativo.objects.select_for_update().filter(
+        pk__in=[reporte.comprobante_id, ingreso.evidencia_movimiento_id]).order_by('pk')
+    for archivo in archivos:
+        leer_soporte_seguro(archivo)
+    return VinculoReporteIngreso.objects.create(
+        reporte=reporte, ingreso=ingreso, actor=actor, motivo=motivo), False
+
+
 class MovimientoBancarioRegistrado(ValidationError):
     def __init__(self, conciliacion):
         self.reporte_id = conciliacion.reporte_id
@@ -317,6 +374,7 @@ def registrar_pago_recibido(*, solicitud_id, actor, cuenta_id, monto, fecha,
         cuenta=cuenta, referencia_verificada=referencia,
     ).first()
     if duplicado:
+        _cotejar_identidad(duplicado, fotografia.pk, monto, fecha)
         return duplicado, True
     registro = ReporteRecaudoEducativo.objects.create(
         solicitud_id=solicitud_id, fotografia=fotografia, origen='OPERATIONS',
@@ -344,6 +402,8 @@ def confirmar_recaudo(*, reporte_id, actor, cuenta_id, referencia, monto, fecha,
     reporte = ReporteRecaudoEducativo.objects.select_for_update().get(pk=reporte_id)
     if reporte.origen != ReporteRecaudoEducativo.Origen.PAYER:
         raise ValidationError('Este ingreso ya fue registrado por Operaciones. Consulte su conciliacion original.')
+    if hasattr(reporte, 'vinculo'):
+        raise ValidationError('Reporte ya asociado. Consulte el ingreso original.')
     if hasattr(reporte, 'rechazo'):
         raise ValidationError('El reporte ya fue rechazado; registre un reporte nuevo.')
     referencia = referencia_bancaria(referencia)
@@ -395,6 +455,7 @@ def confirmar_recaudo(*, reporte_id, actor, cuenta_id, referencia, monto, fecha,
     CuentaRecaudoEducativa.objects.select_for_update().get(pk=cuenta_id)
     duplicado = ConciliacionRecaudoEducativo.objects.filter(cuenta_id=cuenta_id, referencia_verificada=referencia).first()
     if duplicado:
+        _cotejar_identidad(duplicado, reporte.fotografia_id, monto, fecha)
         raise MovimientoBancarioRegistrado(duplicado)
     try:
         with transaction.atomic():
@@ -416,7 +477,7 @@ def rechazar_reporte(*, reporte_id, actor, motivo):
     habilitados()
     exigir_permiso(actor, PERMISO_CONCILIAR)
     reporte = ReporteRecaudoEducativo.objects.select_for_update().get(pk=reporte_id)
-    if hasattr(reporte, 'conciliacion'):
+    if hasattr(reporte, 'conciliacion') or hasattr(reporte, 'vinculo'):
         raise ValidationError('No se puede rechazar un ingreso confirmado.')
     if not motivo.strip():
         raise ValidationError('Indique un motivo claro y el siguiente paso para el pagador.')

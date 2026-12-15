@@ -170,6 +170,7 @@ DEPENDENCIAS_PRESERVADAS = (
     EspecificacionDependencia('EventoControlPilotoLibro', 'ingreso_designado__reporte__solicitud_id__in'),
     EspecificacionDependencia('MovimientoLibroEducativo', 'fotografia__solicitud_id__in'),
     EspecificacionDependencia('LineaLibroEducativo', 'movimiento__fotografia__solicitud_id__in'),
+    EspecificacionDependencia('VinculoReporteIngreso', 'reporte__solicitud_id__in'),
     EspecificacionDependencia('ReporteRecaudoEducativo', 'solicitud_id__in'),
     EspecificacionDependencia('ConciliacionRecaudoEducativo', 'reporte__solicitud_id__in'),
     EspecificacionDependencia('AplicacionCuotaEducativa', 'conciliacion__reporte__solicitud_id__in'),
