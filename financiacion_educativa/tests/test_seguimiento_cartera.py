@@ -263,6 +263,28 @@ class SeguimientoCarteraTests(DatosSeguimiento, TestCase):
         self.client.get(self.ruta('seguimiento-detalle', self.solicitud.pk))
         self.assertEqual(original, [list(m.objects.order_by('pk').values()) for m in modelos])
 
+    def test_pagina_acotada_y_totales_equivalentes_al_selector_orm(self):
+        from financiacion_educativa.dashboards.operaciones.seguimiento import (
+            BANDEJAS, cuotas_seguimiento, resumen, seleccionar_bandeja,
+        )
+        for n in range(3):
+            self.contrato_fecha(f'PAGINA-{n}', HOY - timedelta(days=430))
+        base = cuotas_seguimiento({}, HOY)
+        respuesta = self.consultar(page='2')
+        esperados = seleccionar_bandeja(base, 'vencidas', HOY).order_by(
+            'fecha_vencimiento', 'prioridad', 'fotografia_id', 'numero')
+        self.assertEqual([x.pk for x in respuesta.context['pagina']], list(
+            esperados.values_list('pk', flat=True)[25:50]))
+        self.assertGreater(respuesta.context['pagina'].paginator.count, 25)
+        for codigo, _ in BANDEJAS:
+            observado = next(i for i in respuesta.context['indicadores'] if i['codigo'] == codigo)
+            for campo, valor in resumen(seleccionar_bandeja(base, codigo, HOY), codigo == 'aplicados').items():
+                self.assertEqual(observado[campo], valor, (codigo, campo))
+        for pagina, numero in [('0', 2), ('x', 1), ('9' * 32, 2)]:
+            vista = self.consultar(page=pagina)
+            self.assertEqual(vista.context['pagina'].number, numero)
+            self.assertTrue(vista.context['filas'])
+
     def test_query_count_no_crece_por_fila(self):
         self.consultar()  # Warm permission/content-type caches.
         with CaptureQueriesContext(connection) as pocas:

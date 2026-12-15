@@ -14,7 +14,9 @@ ESTADOS_RECAUDO = (('INCOME', 'Ingreso por aplicar'), ('REPORT', 'Reporte por ve
 
 
 def reportes_abiertos(fotografia):
-    disponibles = anotar_ingresos(ConciliacionRecaudoEducativo.objects.all()).filter(disponible_libro__gt=0)
+    disponibles = anotar_ingresos(ConciliacionRecaudoEducativo.objects.filter(
+        reporte__fotografia_id=fotografia.pk, reporte__solicitud_id=fotografia.solicitud_id,
+    )).filter(disponible_libro__gt=0)
     return ReporteRecaudoEducativo.objects.filter(
         fotografia_id=fotografia.pk, solicitud_id=fotografia.solicitud_id,
         rechazo__isnull=True, vinculo__isnull=True,
