@@ -244,6 +244,23 @@ class LibroPagosTests(DatosLibro, TestCase):
             self.preview(ingreso)
         self.assertEqual(MovimientoLibroEducativo.objects.count(), 1)
 
+    def test_resumen_agrupado_conserva_el_cero_compensado_y_el_ingreso_pendiente(self):
+        primero = self.nuevo_ingreso()
+        segundo = self.nuevo_ingreso()
+        asiento = self.registrar(primero)
+        libro.compensar(**self.datos_compensacion(asiento))
+        entradas = ConciliacionRecaudoEducativo.objects.filter(pk__in=[primero.pk, segundo.pk])
+        filas = list(libro.historial_neto_por_ingreso(entradas))
+        self.assertEqual(len(filas), 2)
+        por_id = {fila['pk']: fila for fila in filas}
+        self.assertTrue(por_id[primero.pk]['registrado'])
+        self.assertFalse(por_id[segundo.pk]['registrado'])
+        for ingreso in libro.anotar_ingresos(entradas):
+            fila = por_id[ingreso.pk]
+            self.assertEqual((fila['capital_neto'], fila['interes_neto']),
+                             (ingreso.capital_neto, ingreso.interes_neto))
+            self.assertEqual(fila['capital_neto'] + fila['interes_neto'], 0)
+
     def test_compensacion_resta_neto_restaura_estado_y_conserva_original(self):
         ingreso = self.nuevo_ingreso()
         m = self.registrar(ingreso)

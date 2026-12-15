@@ -8,7 +8,7 @@ from uuid import UUID
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connections, transaction
-from django.db.models import Case, DecimalField, F, JSONField, OuterRef, Subquery, Sum, Value, When
+from django.db.models import Case, Count, DecimalField, F, JSONField, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -77,8 +77,32 @@ def _dinero(valor):
     return centavos
 
 
-def _signo():
-    return Case(When(tipo='COMPENSATION', then=Value(-1)), default=Value(1))
+def _signo(prefijo=''):
+    return Case(When(**{prefijo + 'tipo': 'COMPENSATION'}, then=Value(-1)), default=Value(1))
+
+
+def historial_neto_por_ingreso(origen):
+    """Una fila por ingreso, con una única relación 1:N hacia los asientos.
+
+    Usar sobre conciliaciones filtradas, sin unir líneas de cuota ni soportes.
+    Los selectores que sí las unen siguen usando las subconsultas independientes.
+    """
+    signo = _signo('movimientos_libro__')
+
+    def importe(campo, historico):
+        return Coalesce(historico, CERO) + Sum(
+            F('movimientos_libro__' + campo) * signo, default=CERO,
+            output_field=DecimalField(max_digits=18, decimal_places=2))
+
+    return origen.values(
+        'pk', 'fecha_efectiva', 'confirmada_en', 'reporte__fotografia_id',
+        'reporte__fotografia__valor_financiado', 'reporte__solicitud__institucion_id', 'monto_recibido',
+    ).annotate(
+        capital_neto=importe('capital', 'aplicacion__capital_aplicado'),
+        interes_neto=importe('intereses', 'aplicacion__interes_aplicado'),
+        asientos=Count('movimientos_libro', filter=(
+            Q(movimientos_libro__capital__gt=0) | Q(movimientos_libro__intereses__gt=0))),
+    ).annotate(registrado=Q(aplicacion__isnull=False) | Q(asientos__gt=0))
 
 
 def anotar_ingresos(consulta):

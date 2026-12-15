@@ -12,9 +12,9 @@ from django.urls import reverse
 from financiacion_educativa.models import CuotaAmortizacionEducativa
 from financiacion_educativa.models_libro import LineaLibroEducativo
 from financiacion_educativa.models_recaudos import ConciliacionRecaudoEducativo
-from financiacion_educativa.services.libro_pagos import anotar_cuotas, anotar_ingresos
+from financiacion_educativa.services.libro_pagos import anotar_cuotas, anotar_ingresos, historial_neto_por_ingreso
 from .reparto_intereses import (
-    CENTAVO, Distribucion, Recuperacion, acumular_reparto, repartir_cuotas, tiene_aplicacion_registrada,
+    CENTAVO, Distribucion, Recuperacion, acumular_reparto, repartir_cuotas,
 )
 
 
@@ -104,10 +104,8 @@ def historial_aplicado(consulta, datos, *, contrato_id=None):
         origen = consulta.filter(reporte__fotografia_id=contrato_id)
     if datos.get('hasta'):
         origen = origen.filter(fecha_efectiva__lte=datos['hasta'])
-    filas = anotar_ingresos(origen).annotate(registrado=tiene_aplicacion_registrada()).values(
-        'pk', 'fecha_efectiva', 'reporte__fotografia_id', 'reporte__fotografia__valor_financiado',
-        'reporte__solicitud__institucion_id', 'monto_recibido', 'capital_neto', 'interes_neto', 'registrado',
-    ).order_by('reporte__fotografia_id', 'fecha_efectiva', 'confirmada_en', 'pk')
+    filas = historial_neto_por_ingreso(origen).order_by(
+        'reporte__fotografia_id', 'fecha_efectiva', 'confirmada_en', 'pk')
     contrato = None
     for fila in filas.iterator():
         if contrato != fila['reporte__fotografia_id']:
