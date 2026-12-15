@@ -18,7 +18,7 @@ from financiacion_educativa.models_libro import LineaLibroEducativo, MovimientoL
 from financiacion_educativa.models_recaudos import AplicacionCuotaEducativa, ArchivoRecaudoEducativo, ConciliacionRecaudoEducativo
 from .aplicacion_cuotas import exigir_operador
 from .motor_financiero import calcular_interes_causado_diario_30, generar_plan_reduccion_plazo, sumar_meses
-from .recaudos import PERMISO_CONSULTAR, exigir_permiso, habilitados, leer_soporte_seguro
+from .recaudos import PERMISO_CONSULTAR, exigir_permiso, habilitados, leer_soporte_seguro, monto_cop
 from . import gobernanza_libro as gobierno
 
 
@@ -29,13 +29,20 @@ MAX_AGE = 900
 MODOS = (('FULL', 'Cuota completa'), ('PARTIAL', 'Pago parcial'), ('PRINCIPAL', 'Abono a capital'), ('PAYOFF', 'Pago total'))
 MODALIDAD_CUOTA_CONTRACTUAL = 'FULL_CONTRACTUAL'
 # These are named simulation scenarios, never a fallback policy for posting.
-REGLAS_SINTETICAS = {
+_REGLAS_ORDINARIAS = {
     'imputacion': 'INTEREST_FIRST', 'vencidos': 'OLDEST_FIRST',
     'excedente': 'UNALLOCATED', 'retroactividad': 'REJECT_BEFORE_LAST',
     'centavos': 'EXACT_BANK_CONTRACT_HALF_UP', 'compensacion': 'LAST_FULL_ONLY',
     'causacion': 'SAVED_PERIODS_DAILY_30', 'abono_vencido': 'BLOCK',
     'intereses_anticipados': 'BLOCK_REPROJECTION',
 }
+
+
+def reglas_ordinarias():
+    return dict(_REGLAS_ORDINARIAS)
+
+
+REGLAS_SINTETICAS = reglas_ordinarias()
 
 
 def es_cuota_contractual(reglas):
@@ -48,10 +55,10 @@ def validar_reglas(reglas):
         if set(reglas) != {'modalidad', 'max_cuotas_vencidas'} or type(maximo) is not int or maximo not in (0, 1):
             raise ValidationError('La cuota contractual completa admite un máximo de cero o una cuota vencida.')
         return
-    if not isinstance(reglas, dict) or set(reglas) != set(REGLAS_SINTETICAS):
+    if not isinstance(reglas, dict) or set(reglas) != set(_REGLAS_ORDINARIAS):
         raise ValidationError('La politica debe definir todas las decisiones del libro.')
     for campo, valor in reglas.items():
-        permitidos = ('INTEREST_FIRST', 'CAPITAL_FIRST') if campo == 'imputacion' else (REGLAS_SINTETICAS[campo],)
+        permitidos = ('INTEREST_FIRST', 'CAPITAL_FIRST') if campo == 'imputacion' else (_REGLAS_ORDINARIAS[campo],)
         if valor not in permitidos:
             raise ValidationError('Alternativa de politica no implementada: ' + campo)
 
@@ -113,7 +120,9 @@ def anotar_cuotas(consulta):
         suma = lineas.filter(concepto=concepto).values('cuota_id').annotate(total=Sum(F('importe') * signo)).values('total')
         consulta = consulta.annotate(**{nombre: Coalesce('aplicacion_recaudo__' + historico, CERO) +
             Coalesce(Subquery(suma, output_field=DecimalField(max_digits=18, decimal_places=2)), CERO)})
-    return consulta.annotate(cubierta_libro=Case(When(capital_cubierto__gte=F('capital'),
+    return consulta.annotate(
+        pendiente_neto=F('valor_cuota') - F('capital_cubierto') - F('interes_cubierto'),
+        cubierta_libro=Case(When(capital_cubierto__gte=F('capital'),
         interes_cubierto__gte=F('interes'), then=Value(True)), default=Value(False)))
 
 
@@ -153,7 +162,7 @@ def _validar_ingreso(ingreso):
         raise ValidationError('Se requiere la version contractual efectivamente autorizada.')
     if hasattr(reporte, 'rechazo') or ingreso.fecha_efectiva > timezone.localdate():
         raise ValidationError('Ingreso rechazado o fecha bancaria futura.')
-    if ingreso.monto_recibido != reporte.monto_reportado:
+    if ingreso.monto_recibido != reporte.monto_reportado and not ingreso.justificacion_diferencia.strip():
         raise ValidationError('La diferencia con el reporte exige revision previa.')
     evidencia = ingreso.evidencia_movimiento
     if evidencia.finalidad != 'BANK_EVIDENCE' or evidencia.creado_por_id != ingreso.actor_id:
@@ -212,11 +221,56 @@ def _distribuir_cuota_contractual(*, foto, estado, recibido, fecha, maximo_venci
             'intereses_futuros_excluidos': str(CERO)}
 
 
+def _causados(foto, plan, fecha):
+    """Net earned interest per remaining row. A negative amount represents advance payment."""
+    def causado_fila(fila):
+        inicio, fin = date.fromisoformat(fila['corte']), date.fromisoformat(fila['fecha'])
+        if fecha < inicio:
+            return Decimal(fila.get('causado_neto', '0'))
+        if fecha >= fin:
+            return _dinero(fila['interes'])
+        saldo = sum((_dinero(f['capital']) for f in plan if f['fecha'] >= fila['fecha']), CERO)
+        def devengo(corte):
+            return calcular_interes_causado_diario_30(saldo_capital=saldo,
+                tasa_mensual_porcentaje=foto.tasa_interes_mensual, fecha_ultimo_corte=inicio,
+                fecha_efectiva=max(inicio, min(corte, fin)), fecha_proximo_vencimiento=fin)[0]
+        if 'fecha_causacion' in fila:
+            anterior = date.fromisoformat(fila['fecha_causacion'])
+            neto = Decimal(fila['causado_neto']) + devengo(fecha) - devengo(anterior)
+        else:
+            pagado = _dinero(fila['interes_original']) - _dinero(fila['interes'])
+            neto = devengo(fecha) - pagado
+        # Saved periods cap ordinary contractual interest: no overdue surcharges.
+        return min(_dinero(fila['interes']), neto)
+
+    return {id(f): causado_fila(f) for f in plan}
+
+
+def saldo_cuota(fila):
+    return _dinero(fila['interes']) + _dinero(fila['capital'])
+
+
+def resumen_vigente(foto, fecha):
+    estado = estado_libro(foto)
+    plan = estado['plan']
+    causados = None
+    if (foto.politica_causacion == 'DAILY_30' and not foto.es_legado
+            and fecha >= date.fromisoformat(estado['ultima_fecha'])):
+        causados = sum((max(CERO, v) for v in _causados(foto, plan, fecha).values()), CERO)
+    return dict(capital=estado['capital'], causados=causados,
+                intereses=sum((_dinero(q['interes']) for q in plan), CERO),
+                saldo=sum((saldo_cuota(q) for q in plan), CERO),
+                primera=plan[0] if plan else None, restante=saldo_cuota(plan[0]) if plan else CERO,
+                proyectado=estado['proyectado'])
+
+
 def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
     """Pure Decimal engine over remaining saved schedule, not operator-paid counts."""
     validar_reglas(reglas)
     if modo not in dict(MODOS):
         raise ValidationError('Tipo de aplicacion no permitido.')
+    if _dinero(recibido) <= 0:
+        raise ValidationError('Seleccione un importe positivo.')
     if fecha < date.fromisoformat(estado['ultima_fecha']):
         raise ValidationError('Fecha retroactiva anterior al ultimo corte contabilizado; requiere revision.', code='RETROACTIVE_REVIEW_REQUIRED')
     if es_cuota_contractual(reglas):
@@ -232,25 +286,10 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
     lineas = []
     capital = intereses = CERO
 
-    def causado_fila(fila):
-        inicio, fin = date.fromisoformat(fila['corte']), date.fromisoformat(fila['fecha'])
-        if fecha < inicio:
-            return Decimal(fila.get('causado_neto', '0'))
-        saldo = sum((_dinero(f['capital']) for f in plan if f['fecha'] >= fila['fecha']), CERO)
-        def devengo(corte):
-            return calcular_interes_causado_diario_30(saldo_capital=saldo,
-                tasa_mensual_porcentaje=foto.tasa_interes_mensual, fecha_ultimo_corte=inicio,
-                fecha_efectiva=max(inicio, min(corte, fin)), fecha_proximo_vencimiento=fin)[0]
-        if 'fecha_causacion' in fila:
-            anterior = date.fromisoformat(fila['fecha_causacion'])
-            neto = Decimal(fila['causado_neto']) + devengo(fecha) - devengo(anterior)
-        else:
-            pagado = _dinero(fila['interes_original']) - _dinero(fila['interes'])
-            neto = devengo(fecha) - pagado
-        # Saved periods cap ordinary contractual interest: no overdue surcharges.
-        return min(_dinero(fila['interes']), neto)
-
-    causados = {id(f): causado_fila(f) for f in plan}
+    causados = _causados(foto, plan, fecha)
+    vencidos = sum((max(CERO, causados[id(f)]) for f in plan if date.fromisoformat(f['fecha']) < fecha), CERO)
+    exigibles = sum((max(CERO, v) for v in causados.values()), CERO)
+    anticipos_hasta = estado.get('anticipos_hasta', '')
 
     def asignar(cuota, concepto, monto):
         nonlocal restante, capital, intereses
@@ -280,12 +319,18 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
                     causados[id(fila)] -= usado
             if not restante:
                 break
+        # A covered row disappears from the remaining schedule. Retain the
+        # advance boundary so subsequent capital/payoff operations cannot erase it.
+        for fila in plan:
+            if causados[id(fila)] < 0:
+                anticipos_hasta = max(anticipos_hasta, fila['fecha'])
         nuevo_plan = [fila for fila in plan if _dinero(fila['capital']) + _dinero(fila['interes']) > 0]
         for fila in nuevo_plan:
             fila.update(causado_neto=str(causados[id(fila)]), fecha_causacion=fecha.isoformat())
         excluidos = CERO
     else:
-        if any(causados[id(f)] < 0 for f in plan):
+        if (anticipos_hasta > fecha.isoformat() or any(causados[id(f)] < 0 for f in plan)
+                or (plan and plan[0]['corte'] > fecha.isoformat())):
             raise ValidationError('Hay intereses anticipados en el periodo. Su tratamiento exige politica adicional; no se pierden ni se cobran de nuevo al reproyectar.', code='PREPAID_INTEREST_REVIEW_REQUIRED')
         if modo == 'PRINCIPAL' and any(date.fromisoformat(f['fecha']) < fecha for f in plan):
             raise ValidationError('Abono con cuotas vencidas requiere politica adicional; no se refinancia el atraso.', code='OVERDUE_PRINCIPAL_REVIEW_REQUIRED')
@@ -305,8 +350,12 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
         excluidos = max(CERO, sum((_dinero(f['interes']) for f in plan), CERO) - intereses)
         futuros = [date.fromisoformat(f['fecha']) for f in plan if date.fromisoformat(f['fecha']) > fecha]
         primera = min(futuros) if futuros else sumar_meses(fecha, 1)
-        corte = max((date.fromisoformat(f['corte']) for f in plan if date.fromisoformat(f['corte']) <= fecha), default=fecha)
-        dias = 0 if any(date.fromisoformat(f['fecha']) == fecha for f in plan) else min(30, max(0, (fecha - corte).days))
+        # El último devengo y el inicio del período de 30 días divergen después
+        # de un abono. Un segundo abono no reinicia el período completo.
+        siguiente = next((f for f in plan if f['fecha'] == primera.isoformat()), None)
+        inicio_periodo = fecha if not siguiente else date.fromisoformat(
+            siguiente.get('inicio_periodo', siguiente['corte']))
+        dias = min(30, max(0, (fecha - inicio_periodo).days))
         proyeccion = generar_plan_reduccion_plazo(
             principal=saldo, tasa_mensual_porcentaje=foto.tasa_interes_mensual,
             cuota_programada=foto.valor_cuota_estimada, primera_fecha_vencimiento=primera,
@@ -320,20 +369,30 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
                        'capital': str(c.capital), 'interes': str(c.interes), 'interes_original': str(c.interes),
                        'corte': (fecha if i == 0 else proyeccion.cuotas[i - 1].fecha_vencimiento).isoformat()}
                       for i, c in enumerate(proyeccion.cuotas)]
+        if nuevo_plan:
+            nuevo_plan[0]['inicio_periodo'] = inicio_periodo.isoformat()
+    if modo == 'PAYOFF' and not estado['plan']:
+        raise ValidationError('La obligación no tiene saldo para liquidar.')
+    if modo == 'PRINCIPAL' and capital == CERO:
+        raise ValidationError('El abono debe reducir el capital pendiente.')
     if capital > _dinero(estado['capital']):
         raise ValidationError('El capital no puede quedar negativo.')
     if restante:
         lineas.append({'cuota': None, 'concepto': 'UNALLOCATED', 'importe': str(restante), 'periodo': fecha.isoformat()})
     nuevo = {**estado, 'plan': nuevo_plan, 'capital': str(_dinero(estado['capital']) - capital),
              'ultima_fecha': fecha.isoformat(), 'proyectado': estado['proyectado'] or modo in ('PRINCIPAL', 'PAYOFF')}
-    return {'capital': str(capital), 'intereses': str(intereses), 'sin_destino': str(restante),
+    if anticipos_hasta:
+        nuevo['anticipos_hasta'] = anticipos_hasta
+    return {'intereses_vencidos': str(vencidos), 'causados_periodo': str(exigibles - vencidos),
+            'cuotas_vencidas': sum(f['fecha'] < fecha.isoformat() for f in estado['plan']),
+            'capital': str(capital), 'intereses': str(intereses), 'sin_destino': str(restante),
             'importe': str(_dinero(recibido)), 'lineas': lineas, 'despues': nuevo,
             'cuota_programada': str(foto.valor_cuota_estimada),
             'ultima_cuota': str(_dinero(nuevo_plan[-1]['capital']) + _dinero(nuevo_plan[-1]['interes'])) if nuevo_plan else '0.00',
             'intereses_futuros_excluidos': str(excluidos)}
 
 
-def preparar_preview(*, ingreso_id, actor, modo, politica_id=None):
+def preparar_preview(*, ingreso_id, actor, modo, politica_id=None, importe=None):
     from financiacion_educativa.models_gobernanza_libro import ControlPilotoLibro
 
     habilitados()
@@ -355,10 +414,24 @@ def preparar_preview(*, ingreso_id, actor, modo, politica_id=None):
     disponible = anotar_ingresos(ConciliacionRecaudoEducativo.objects.filter(pk=ingreso.pk)).get().disponible_libro
     if disponible <= 0:
         raise ValidationError('El ingreso no tiene dinero sin destino.')
+    seleccionado = monto_cop(importe) if importe is not None else _dinero(disponible)
+    if seleccionado > disponible:
+        raise ValidationError('El importe supera el saldo disponible del ingreso.', code='OVERALLOCATION')
+    if es_cuota_contractual(reglas) and seleccionado != ingreso.monto_recibido:
+        raise ValidationError('Esta política exige utilizar el ingreso íntegro.')
     resultado = calcular_distribucion(foto=ingreso.reporte.fotografia, estado=estado,
-        recibido=disponible, fecha=ingreso.fecha_efectiva, modo=modo, reglas=reglas)
+        recibido=seleccionado, fecha=ingreso.fecha_efectiva, modo=modo, reglas=reglas)
+    despues = resultado['despues']
+    resultado['disponible_antes'] = str(_dinero(disponible))
+    resultado['disponible_despues'] = str(disponible - _dinero(resultado['capital']) - _dinero(resultado['intereses']))
+    resultado['saldo_primera_antes'] = str(saldo_cuota(estado['plan'][0]) if estado['plan'] else CERO)
+    resultado['saldo_primera_despues'] = str(next((
+        saldo_cuota(f) for f in despues['plan'] if estado['plan'] and f['fecha'] == estado['plan'][0]['fecha']
+    ), CERO))
+    resultado['intereses_restantes'] = str(sum((_dinero(q['interes']) for q in despues['plan']), CERO))
+    resultado['aplicado'] = str(_dinero(resultado['capital']) + _dinero(resultado['intereses']))
     snapshot = {'motor': 'EDU_LEDGER_V1', 'ingreso': str(ingreso.pk), 'actor': str(actor.pk), 'modo': modo,
-                'control_revision': control.revision, 'alcance': alcance.pk,
+                'control_revision': control.revision, 'alcance': alcance.pk if alcance else None, 'ordinario': gobierno.operacion_ordinaria(),
                 'politica': politica.pk if politica else None, 'reglas': reglas, 'version': version,
                 'estado': estado, 'resultado': resultado, 'fecha': ingreso.fecha_efectiva.isoformat(),
                 'recibido': str(ingreso.monto_recibido), 'evidencia': ingreso.evidencia_movimiento.sha256}
@@ -403,7 +476,8 @@ def contabilizar(*, ingreso_id, actor, token, clave, motivo, confirmar=False):
         return repetido
     list(ArchivoRecaudoEducativo.objects.select_for_update().filter(pk__in=[
         pk for pk in (ingreso.evidencia_movimiento_id, ingreso.reporte.comprobante_id) if pk]).order_by('pk'))
-    actual, _ = preparar_preview(ingreso_id=ingreso_id, actor=actor, modo=snapshot['modo'], politica_id=snapshot['politica'])
+    actual, _ = preparar_preview(ingreso_id=ingreso_id, actor=actor, modo=snapshot['modo'],
+        politica_id=snapshot['politica'], importe=snapshot['resultado']['importe'])
     if actual != snapshot:
         raise ValidationError('La obligacion o el ingreso cambio. Recarga la vista previa.')
     resultado = actual['resultado']
@@ -417,7 +491,9 @@ def contabilizar(*, ingreso_id, actor, token, clave, motivo, confirmar=False):
     despues = resultado['despues']
     despues['secuencia'] = actual['estado']['secuencia'] + 1
     despues['gobernanza'] = {'politica_id': snapshot['politica'],
-        'revision_piloto': snapshot['control_revision'], 'alcance_id': snapshot['alcance'], 'operacion': 'POST'}
+        'revision_piloto': snapshot['control_revision'], 'alcance_id': snapshot['alcance'],
+        'autorizacion': 'SUPERUSER' if snapshot['alcance'] is None else 'SCOPE',
+        'ordinario': snapshot['ordinario'], 'operacion': 'POST'}
     movimiento = MovimientoLibroEducativo.objects.create(
         ingreso=ingreso, fotografia=ingreso.reporte.fotografia, politica_id=snapshot['politica'],
         secuencia=despues['secuencia'], clave=clave, tipo=snapshot['modo'],
@@ -437,7 +513,7 @@ def preparar_compensacion(*, movimiento_id, actor):
     politica, revision, alcance = gobierno.exigir_contabilizacion(actor=actor,
         institucion_id=original.fotografia.solicitud.institucion_id,
         ingreso_id=original.ingreso_id, fecha=original.fecha_bancaria, accion='COMPENSATE')
-    if actor.pk == original.actor_id:
+    if actor.pk == original.actor_id and not gobierno.actor_actual(actor).is_superuser:
         raise PermissionDenied('La compensacion requiere un autorizante distinto del operador original.')
     ultimo = MovimientoLibroEducativo.objects.filter(fotografia=original.fotografia).order_by('-secuencia').first()
     if original.tipo == 'COMPENSATION' or ultimo.pk != original.pk or hasattr(original, 'compensacion'):
@@ -445,7 +521,7 @@ def preparar_compensacion(*, movimiento_id, actor):
     estado_libro(original.fotografia)
     snapshot = {'movimiento': str(original.pk), 'actor': str(actor.pk), 'secuencia': ultimo.secuencia,
         'politica': politica.pk, 'control_revision': revision, 'alcance': alcance,
-        'original_hash': original.payload_sha256}
+        'ordinario': gobierno.operacion_ordinaria(), 'original_hash': original.payload_sha256}
     return snapshot, signing.dumps(snapshot, salt=SALT, compress=True)
 
 
@@ -463,7 +539,7 @@ def compensar(*, movimiento_id, actor, clave, motivo, secuencia_esperada, token=
     politica, _, _ = gobierno.exigir_contabilizacion(actor=actor, institucion_id=institucion_id,
         ingreso_id=original.ingreso_id, fecha=original.fecha_bancaria, politica_id=snapshot['politica'],
         accion='COMPENSATE', control=control)
-    if actor.pk == original.actor_id:
+    if actor.pk == original.actor_id and not gobierno.actor_actual(actor).is_superuser:
         raise PermissionDenied('La compensacion requiere autorizacion independiente.')
     SolicitudFinanciacionEducativa.objects.select_for_update().get(pk=original.fotografia.solicitud_id)
     ConciliacionRecaudoEducativo.objects.select_for_update().get(pk=original.ingreso_id)
@@ -481,7 +557,8 @@ def compensar(*, movimiento_id, actor, clave, motivo, secuencia_esperada, token=
         raise ValidationError('Solo se admite compensar integramente el ultimo movimiento sin sucesores; requiere revision y motivo.')
     estado = {**original.estado_antes, 'secuencia': ultimo.secuencia + 1}
     estado['gobernanza'] = {'politica_id': politica.pk, 'revision_piloto': snapshot['control_revision'],
-        'alcance_id': snapshot['alcance'], 'operacion': 'COMPENSATE'}
+        'alcance_id': snapshot['alcance'], 'autorizacion': 'SUPERUSER' if snapshot['alcance'] is None else 'SCOPE',
+        'ordinario': snapshot['ordinario'], 'operacion': 'COMPENSATE'}
     movimiento = MovimientoLibroEducativo.objects.create(
         ingreso=original.ingreso, fotografia=original.fotografia, politica=politica,
         secuencia=estado['secuencia'], clave=clave, tipo='COMPENSATION', compensa=original,

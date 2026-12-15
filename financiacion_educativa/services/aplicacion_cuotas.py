@@ -53,6 +53,9 @@ def _primera_cuota_pendiente(reporte):
 
 
 def previsualizar_cuota(reporte):
+    from .gobernanza_libro import operacion_ordinaria
+    if operacion_ordinaria():
+        raise ValidationError('Use el libro del ingreso para todas las aplicaciones.')
     ingreso = getattr(reporte, 'conciliacion', None)
     if ingreso is None or hasattr(reporte, 'rechazo'):
         raise ValidationError('Se requiere un ingreso conciliado.')

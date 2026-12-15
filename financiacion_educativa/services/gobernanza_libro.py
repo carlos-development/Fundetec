@@ -59,6 +59,8 @@ def exigir_alcance(actor, institucion_id, accion):
     exigir_permiso(actual, PERMISOS[accion])
     if accion in ('POST', 'COMPENSATE'):
         exigir_permiso(actual, PERMISO_CONSULTAR)
+    if actual.is_superuser:
+        return None  # Administración directa. No fabricar un evento de alcance.
     alcance = EventoAlcanceLibro.objects.filter(usuario=actual, institucion_id=institucion_id,
         accion=accion).order_by('-pk').first()
     if not alcance or not alcance.habilitado:
@@ -151,7 +153,64 @@ def revisar_politica(*, propuesta_id, actor, respaldo, aceptar=True):
     return _evento(propuesta, 'REVIEWED' if aceptar else 'REJECTED', actor, respaldo)
 
 
+def operacion_ordinaria():
+    return settings.FINANCIACION_EDUCATIVA_LIBRO_ORDINARIO is True
+
+
+@transaction.atomic
+def configurar_directamente(*, actor, version, vigente_desde, confirmar, institucion_id=None,
+                            modalidad='PARTIAL', max_cuotas_vencidas=None):
+    """One real decision, append-only. A successor starts a new bank-date interval."""
+    from .libro_pagos import reglas_ordinarias, validar_reglas
+    admin = actor_actual(actor)
+    if not admin.is_superuser:
+        raise PermissionDenied
+    if confirmar is not True:
+        raise ValidationError('Confirme la configuración financiera.')
+    version = _texto(version)
+    if modalidad == 'FULL_CONTRACTUAL' and institucion_id is not None:
+        reglas = dict(modalidad=modalidad, max_cuotas_vencidas=max_cuotas_vencidas)
+    elif modalidad == 'PARTIAL' and max_cuotas_vencidas is None:
+        reglas = reglas_ordinarias()
+    else:
+        raise ValidationError('Seleccione una configuración válida para el alcance.')
+    validar_reglas(reglas)
+    ControlPilotoLibro.objects.select_for_update().get(pk=1)
+    if institucion_id is not None:
+        Institucion.objects.select_for_update().get(pk=institucion_id)
+    versiones = PoliticaLibroEducativo.objects.filter(institucion_id=institucion_id)
+    if versiones.filter(directa=False).exists():
+        raise ValidationError('Hay política institucional previa. Revise su transición antes de sustituirla.')
+    previa = versiones.order_by('-vigente_desde').first()
+    if previa and vigente_desde <= previa.vigente_desde:
+        raise ValidationError('La versión debe iniciar después de la anterior.')
+    if versiones.filter(version=version).exists():
+        raise ValidationError('La versión ya existe.')
+    from financiacion_educativa.models_libro import MovimientoLibroEducativo
+    afectados = MovimientoLibroEducativo.objects.filter(fecha_bancaria__gte=vigente_desde)
+    if institucion_id is None:
+        afectados = afectados.filter(politica__institucion=None)
+    else:
+        afectados = afectados.filter(fotografia__solicitud__institucion_id=institucion_id)
+    if afectados.exists():
+        raise ValidationError('La vigencia afectaría movimientos existentes. Elija una fecha posterior.')
+    return PoliticaLibroEducativo.objects.create(
+        directa=True, institucion_id=institucion_id, version=version, reglas=reglas,
+        vigente_desde=vigente_desde, aprobada_por=admin, referencia_aprobacion='Administración directa',
+        es_sintetica=settings.DEPLOYMENT_ENVIRONMENT != 'production')
+
+
 def politicas_vigentes(institucion_id, fecha):
+    propias = PoliticaLibroEducativo.objects.filter(institucion_id=institucion_id)
+    # Never fall back to global rules across an institutional gap or retirement.
+    if not propias.filter(directa=False).exists():
+        candidatas = propias.filter(directa=True, vigente_desde__lte=fecha)
+        if not candidatas.exists():
+            candidatas = PoliticaLibroEducativo.objects.filter(
+                directa=True, institucion=None, vigente_desde__lte=fecha)
+        ultima = candidatas.order_by('-vigente_desde').values('pk')[:1]
+        return PoliticaLibroEducativo.objects.filter(pk__in=ultima)
+
     return PoliticaLibroEducativo.objects.filter(institucion_id=institucion_id,
         propuesta__isnull=False, propuesta__eventos__tipo='APPROVED', vigente_desde__lte=fecha).filter(
         Q(vigente_hasta__isnull=True) | Q(vigente_hasta__gte=fecha)
@@ -171,6 +230,8 @@ def resolver_politica(institucion_id, fecha, politica_id=None):
         raise ErrorGobernanzaLibro('SYNTHETIC_FORBIDDEN', 'Produccion no admite politicas sinteticas ni de clasificacion historica desconocida.')
     from .libro_pagos import validar_reglas
     validar_reglas(politica.reglas)
+    if politica.directa:
+        return politica
     propuesta = politica.propuesta
     campos = ('institucion_id', 'version', 'reglas', 'vigente_desde', 'vigente_hasta', 'es_sintetica')
     if any(getattr(politica, c) != getattr(propuesta, c) for c in campos):
@@ -181,7 +242,8 @@ def resolver_politica(institucion_id, fecha, politica_id=None):
 @transaction.atomic
 def aprobar_politica(*, propuesta_id, actor, respaldo, reemplaza_id=None, aceptar_uso_real=False):
     propuesta = PropuestaPoliticaLibro.objects.get(pk=propuesta_id)
-    Institucion.objects.select_for_update().get(pk=propuesta.institucion_id)
+    # Misma exclusión que la configuración general e institucional directa.
+    bloquear_piloto(propuesta.institucion_id)
     exigir_alcance(actor, propuesta.institucion_id, 'APPROVE')
     _exigir_independencia(propuesta, actor, 'La aprobacion debe ser independiente de la preparacion.')
     from .libro_pagos import validar_reglas
@@ -196,6 +258,10 @@ def aprobar_politica(*, propuesta_id, actor, respaldo, reemplaza_id=None, acepta
     if existente:
         _evento(propuesta, 'APPROVED', actor, respaldo, reemplaza=reemplaza_id, uso_real=aceptar_uso_real)
         return existente
+    if PoliticaLibroEducativo.objects.filter(directa=True).filter(
+            Q(institucion_id=propuesta.institucion_id) | Q(institucion=None)).exists() and not (
+            PoliticaLibroEducativo.objects.filter(institucion_id=propuesta.institucion_id, directa=False).exists()):
+        raise ValidationError('Revise la configuración directa antes de adoptar otra política.')
     activas = PoliticaLibroEducativo.objects.filter(institucion_id=propuesta.institucion_id,
         propuesta__eventos__tipo='APPROVED').exclude(propuesta__eventos__tipo='RETIRED')
     if reemplaza_id:
@@ -247,11 +313,15 @@ def exigir_contabilizacion(*, actor, institucion_id, ingreso_id, fecha, politica
     if getattr(settings, 'FINANCIACION_EDUCATIVA_LIBRO_ENABLED', False) is not True:
         raise ErrorGobernanzaLibro('FLAG_DISABLED', 'Contabilizacion 2B bloqueada: el flag esta desactivado.')
     control = control or ControlPilotoLibro.objects.get(pk=1)
-    if not control.activo or control.institucion_id != institucion_id:
+    if operacion_ordinaria():
+        if control.activo:
+            raise ErrorGobernanzaLibro('PILOT_ACTIVE', 'Detenga el piloto antes de operar en modalidad ordinaria.')
+    elif not control.activo or control.institucion_id != institucion_id:
         raise ErrorGobernanzaLibro('PILOT_CLOSED', 'Contabilizacion 2B bloqueada: la institucion no tiene un piloto activo.')
-    exigir_ingreso_designado(control, ingreso_id)
+    else:
+        exigir_ingreso_designado(control, ingreso_id)
     politica = resolver_politica(institucion_id, fecha, politica_id)
-    return politica, control.revision, alcance.pk
+    return politica, control.revision, alcance.pk if alcance else None
 
 
 @transaction.atomic
@@ -264,6 +334,8 @@ def controlar_piloto(*, institucion_id, activo, actor, motivo, caso_unico=None, 
     if control.activo and control.institucion_id != institucion_id:
         raise ValidationError('Debe detener el piloto de la otra institucion antes de cambiar de alcance.')
     if activo:
+        if operacion_ordinaria():
+            raise ValidationError('El modo ordinario no admite activar el piloto.')
         if caso_unico is None:
             caso_unico = control.institucion_id == institucion_id and control.caso_unico
         if caso_unico:

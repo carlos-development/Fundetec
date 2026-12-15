@@ -156,8 +156,17 @@ class GobernanzaLibroTests(DatosGobierno, TestCase):
         with self.assertRaisesMessage(ValidationError, 'cambio'):
             self.post(ingreso, token)
 
+    def operador_ordinario(self):
+        user = get_user_model().objects.create_user('contable-ordinario')
+        user.user_permissions.add(*Permission.objects.filter(content_type__app_label='financiacion_educativa',
+            codename__in=['acceder_dashboard_operativo', 'consultar_recaudos_educativos',
+                          'aplicar_cuotas_educativas', 'compensar_libro_educativo']))
+        conceder_alcances(self.institucion, user, self.actor, ['POST', 'COMPENSATE'])
+        return user
+
     def test_flag_piloto_y_alcance_son_independientes(self):
         ingreso = self.nuevo_ingreso()
+        self.actor = self.operador_ordinario()
         _, token = self.preview(ingreso)
         with override_settings(FINANCIACION_EDUCATIVA_LIBRO_ENABLED=False), self.assertRaises(ValidationError):
             self.post(ingreso, token)
@@ -219,14 +228,17 @@ class GobernanzaLibroTests(DatosGobierno, TestCase):
         with self.assertRaises(PermissionDenied):
             libro.contabilizar(ingreso_id=ingreso.pk, actor=otro, token=token, clave=uuid4(), motivo='Sin permiso actual', confirmar=True)
 
-    def test_compensacion_exige_autorizante_distinto_y_no_necesita_permiso_post(self):
-        m = self.registrar(self.nuevo_ingreso())
+    def test_compensacion_ordinaria_exige_otro_actor_sin_necesitar_permiso_post(self):
+        ingreso = self.nuevo_ingreso()
+        admin = self.actor
+        self.actor = self.operador_ordinario()
+        m = self.registrar(ingreso)
         with self.assertRaises(PermissionDenied):
             libro.preparar_compensacion(movimiento_id=m.pk, actor=self.actor)
         autorizante = get_user_model().objects.create_user('compensador', 'compensador@example.test', 'synthetic-only')
         codigos = ['acceder_dashboard_operativo', 'consultar_recaudos_educativos', 'compensar_libro_educativo']
         autorizante.user_permissions.add(*Permission.objects.filter(content_type__app_label='financiacion_educativa', codename__in=codigos))
-        conceder_alcances(self.institucion, autorizante, self.actor, ['COMPENSATE'])
+        conceder_alcances(self.institucion, autorizante, admin, ['COMPENSATE'])
         datos = self.datos_compensacion(m, actor=autorizante)
         compensacion = libro.compensar(**datos)
         self.assertEqual(compensacion.actor_id, autorizante.pk)
