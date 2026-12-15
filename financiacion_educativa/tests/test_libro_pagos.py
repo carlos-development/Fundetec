@@ -261,7 +261,7 @@ class LibroPagosTests(DatosLibro, TestCase):
     def test_compensacion_con_sucesores_o_permiso_insuficiente_bloqueada(self):
         m = self.registrar(self.nuevo_ingreso())
         self.registrar(self.nuevo_ingreso())
-        with self.assertRaisesMessage(ValidationError, 'ultimo'):
+        with self.assertRaisesMessage(ValidationError, 'último movimiento'):
             libro.compensar(**self.datos_compensacion(m))
         with self.assertRaises(PermissionDenied):
             libro.compensar(movimiento_id=m.pk, actor=self.pagador, clave=uuid4(), motivo='Motivo', secuencia_esperada=2)
@@ -377,6 +377,18 @@ class LibroPagosTests(DatosLibro, TestCase):
         self.assertEqual(detalle.context['resumen_libro']['capital'], m.capital)
         self.assertEqual(detalle.context['pendientes'][0].numero, 2)
         self.assertEqual(detalle.context['fotografia'].ingresos_abiertos, 0)
+
+    def test_filtro_por_cuota_posterior_de_proyeccion_conserva_la_primera(self):
+        m = self.registrar(self.nuevo_ingreso('400000'), 'PRINCIPAL')
+        plan = m.estado_despues['plan']
+        self.client.force_login(self.actor)
+        url = reverse('financiacion_educativa_web:operaciones:seguimiento-cartera')
+        ultimo = plan[-1]['fecha']
+        visto = self.client.get(url, dict(desde=ultimo, hasta=ultimo, planes='9999'))
+        self.assertEqual(visto.context['proyecciones'][0]['primera'], plan[0])
+        self.assertEqual(visto.context['pagina_planes'].paginator.count, 1)
+        fuera = self.client.get(url, dict(desde='2099-01-01'))
+        self.assertEqual(fuera.context['proyecciones'], [])
 
     def test_proyeccion_sustituye_cobro_original_y_total_no_muestra_otra_cuota(self):
         from financiacion_educativa.web.portal_estudiante import calendario_del_portal

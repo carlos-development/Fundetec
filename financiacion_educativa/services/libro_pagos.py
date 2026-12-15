@@ -331,18 +331,18 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
     else:
         if (anticipos_hasta > fecha.isoformat() or any(causados[id(f)] < 0 for f in plan)
                 or (plan and plan[0]['corte'] > fecha.isoformat())):
-            raise ValidationError('Hay intereses anticipados en el periodo. Su tratamiento exige politica adicional; no se pierden ni se cobran de nuevo al reproyectar.', code='PREPAID_INTEREST_REVIEW_REQUIRED')
+            raise ValidationError('Hay intereses anticipados pendientes de revisión. Conserve el plan y solicite el cálculo del crédito antes de reproyectar.', code='PREPAID_INTEREST_REVIEW_REQUIRED')
         if modo == 'PRINCIPAL' and any(date.fromisoformat(f['fecha']) < fecha for f in plan):
-            raise ValidationError('Abono con cuotas vencidas requiere politica adicional; no se refinancia el atraso.', code='OVERDUE_PRINCIPAL_REVIEW_REQUIRED')
+            raise ValidationError('Hay cuotas vencidas. Revise el pago ordinario para cubrir la mora antes de simular el abono extraordinario.', code='OVERDUE_PRINCIPAL_REVIEW_REQUIRED')
         # Each earned saved period is counted once; redundant extraction is irrelevant here.
         for fila in plan:
             causado = max(CERO, causados[id(fila)])
             usado = asignar(fila, 'INTEREST', causado)
             if usado < causado:
-                raise ValidationError('El ingreso no cubre los intereses causados a la fecha.')
+                raise ValidationError('El ingreso no cubre los intereses causados a la fecha. Simule un pago parcial o revise el importe.')
         saldo = _dinero(estado['capital'])
         if modo == 'PAYOFF' and restante < saldo:
-            raise ValidationError('El ingreso no cubre la liquidacion; no hay tolerancia de un centavo.', code='PAYOFF_SHORTFALL')
+            raise ValidationError('El ingreso no cubre la liquidación al centavo. Incluya el interés causado o simule un pago parcial.', code='PAYOFF_SHORTFALL')
         if modo == 'PRINCIPAL' and restante <= 0:
             raise ValidationError('El ingreso no produce un abono a capital.')
         # Una reproyección empieza en el siguiente vencimiento. Nunca posponer
@@ -371,7 +371,7 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
             excluidos = max(CERO, excluidos - proyeccion.intereses_totales)
         # The existing motor rounds COP principal to pesos. Never silently discard bank cents.
         if sum((c.capital for c in proyeccion.cuotas), CERO) != saldo:
-            raise ValidationError('El capital residual contiene centavos; falta aprobar su tratamiento en la reproyeccion.', code='RESIDUAL_CENTS_REVIEW_REQUIRED')
+            raise ValidationError('El capital residual contiene centavos. Conserve el saldo y solicite revisión del ajuste antes de reproyectar.', code='RESIDUAL_CENTS_REVIEW_REQUIRED')
         nuevo_plan = [{'cuota': None, 'numero': c.numero, 'fecha': c.fecha_vencimiento.isoformat(),
                        'capital': str(c.capital), 'interes': str(c.interes), 'interes_original': str(c.interes),
                        'corte': (fecha if i == 0 else proyeccion.cuotas[i - 1].fecha_vencimiento).isoformat()}
@@ -524,7 +524,7 @@ def preparar_compensacion(*, movimiento_id, actor):
         raise PermissionDenied('La compensacion requiere un autorizante distinto del operador original.')
     ultimo = MovimientoLibroEducativo.objects.filter(fotografia=original.fotografia).order_by('-secuencia').first()
     if original.tipo == 'COMPENSATION' or ultimo.pk != original.pk or hasattr(original, 'compensacion'):
-        raise ValidationError('Solo se admite compensar integramente el ultimo movimiento sin sucesores.')
+        raise ValidationError('Solo se puede compensar el último movimiento. Revise primero los asientos posteriores.')
     estado_libro(original.fotografia)
     snapshot = {'movimiento': str(original.pk), 'actor': str(actor.pk), 'secuencia': ultimo.secuencia,
         'politica': politica.pk, 'control_revision': revision, 'alcance': alcance,
@@ -561,7 +561,7 @@ def compensar(*, movimiento_id, actor, clave, motivo, secuencia_esperada, token=
         raise ValidationError('La politica, el piloto o el movimiento cambio. Recarga la compensacion.')
     ultimo = MovimientoLibroEducativo.objects.filter(fotografia=original.fotografia).order_by('-secuencia').first()
     if not motivo.strip() or len(motivo) > 1000 or original.tipo == 'COMPENSATION' or ultimo.pk != original.pk or ultimo.secuencia != secuencia_esperada or hasattr(original, 'compensacion'):
-        raise ValidationError('Solo se admite compensar integramente el ultimo movimiento sin sucesores; requiere revision y motivo.')
+        raise ValidationError('Solo se puede compensar el último movimiento. Revise los asientos posteriores y documente el motivo.')
     estado = {**original.estado_antes, 'secuencia': ultimo.secuencia + 1}
     estado['gobernanza'] = {'politica_id': politica.pk, 'revision_piloto': snapshot['control_revision'],
         'alcance_id': snapshot['alcance'], 'autorizacion': 'SUPERUSER' if snapshot['alcance'] is None else 'SCOPE',
