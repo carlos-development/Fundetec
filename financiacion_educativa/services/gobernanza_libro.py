@@ -5,7 +5,7 @@ import json
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -297,6 +297,24 @@ def bloquear_piloto(institucion_id):
     control = ControlPilotoLibro.objects.select_for_update().get(pk=1)
     Institucion.objects.select_for_update().get(pk=institucion_id)
     return control
+
+
+def bloquear_configuracion_aplicacion(institucion_id):
+    """Los asientos comparten lectura. Los cambios de reglas siguen siendo exclusivos."""
+    if connection.vendor != 'postgresql' or not operacion_ordinaria():
+        return bloquear_piloto(institucion_id)
+    if not connection.in_atomic_block:
+        raise transaction.TransactionManagementError('El bloqueo exige una transacción.')
+    # Respeta el orden de bloquear_piloto y de configurar_directamente. FOR SHARE
+    # también bloquea UPDATE de columnas no clave hasta confirmar el asiento.
+    with connection.cursor() as cursor:
+        for modelo, pk in ((ControlPilotoLibro, 1), (Institucion, institucion_id)):
+            tabla = connection.ops.quote_name(modelo._meta.db_table)
+            columna = connection.ops.quote_name(modelo._meta.pk.column)
+            cursor.execute(f'SELECT {columna} FROM {tabla} WHERE {columna}=%s FOR SHARE', [pk])
+            if not cursor.fetchone():
+                raise ValidationError('Control o institución no disponible.')
+    return ControlPilotoLibro.objects.get(pk=1)
 
 
 def exigir_ingreso_designado(control, ingreso_id):

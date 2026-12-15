@@ -3,7 +3,7 @@
 {% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
 <header class="edu-dashboard-heading"><h1>Vista previa de aplicacion</h1><p>{{ ingreso.reporte.solicitud.referencia_externa }}</p></header>
-<p class="edu-recaudos-notice">Simulacion: no contabiliza dinero ni cierra la obligacion. Sin politica aprobada, las alternativas son exclusivamente sinteticas.</p>
+<p class="edu-recaudos-notice">La vista previa no contabiliza dinero ni cierra la obligación. Sin regla financiera aprobada solo se puede simular. El convenio comercial define el reparto por separado.</p>
 <p>Fecha bancaria {{ ingreso.fecha_efectiva|date:"d/m/Y" }} · Recibido {{ ingreso.monto_recibido|cop_recaudo }}</p>
 <p>Cuotas ordinarias y anticipadas usan el interés programado. El abono extraordinario cubre primero el interés causado y reduce el plazo. La liquidación excluye interés futuro.</p>
 <form method="get"  class="edu-recaudos-form edu-ledger-controls">{{ form.as_p }}<button type="submit">Previsualizar</button></form>

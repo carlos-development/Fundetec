@@ -345,6 +345,13 @@ def calcular_distribucion(*, foto, estado, recibido, fecha, modo, reglas):
             raise ValidationError('El ingreso no cubre la liquidacion; no hay tolerancia de un centavo.', code='PAYOFF_SHORTFALL')
         if modo == 'PRINCIPAL' and restante <= 0:
             raise ValidationError('El ingreso no produce un abono a capital.')
+        # Una reproyección empieza en el siguiente vencimiento. Nunca posponer
+        # principal exigible hoy con un abono que solo lo cubre en parte.
+        if modo == 'PRINCIPAL' and any(
+                f['fecha'] == fecha.isoformat() and _dinero(f['capital']) > restante for f in plan):
+            raise ValidationError(
+                'El abono dejaría capital de la cuota de hoy sin cubrir. Use pago parcial o complete la cuota.',
+                code='DUE_PRINCIPAL_REVIEW_REQUIRED')
         asignar(None, 'CAPITAL', saldo)
         saldo -= capital
         excluidos = max(CERO, sum((_dinero(f['interes']) for f in plan), CERO) - intereses)
@@ -461,7 +468,7 @@ def contabilizar(*, ingreso_id, actor, token, clave, motivo, confirmar=False):
         raise ValidationError('Vista previa de otro ingreso u operador.')
     ingreso_base = ConciliacionRecaudoEducativo.objects.get(pk=ingreso_id)
     institucion_id = ingreso_base.reporte.solicitud.institucion_id
-    control = gobierno.bloquear_piloto(institucion_id)
+    control = gobierno.bloquear_configuracion_aplicacion(institucion_id)
     gobierno.exigir_contabilizacion(actor=actor, institucion_id=institucion_id,
         ingreso_id=ingreso_base.pk, fecha=ingreso_base.fecha_efectiva, politica_id=snapshot['politica'], control=control)
     # Same global order as the existing complete application; no nullable joined locks.
@@ -535,7 +542,7 @@ def compensar(*, movimiento_id, actor, clave, motivo, secuencia_esperada, token=
         raise ValidationError('Vista previa de compensacion ajena o invalida.')
     original = MovimientoLibroEducativo.objects.get(pk=movimiento_id)
     institucion_id = original.fotografia.solicitud.institucion_id
-    control = gobierno.bloquear_piloto(institucion_id)
+    control = gobierno.bloquear_configuracion_aplicacion(institucion_id)
     politica, _, _ = gobierno.exigir_contabilizacion(actor=actor, institucion_id=institucion_id,
         ingreso_id=original.ingreso_id, fecha=original.fecha_bancaria, politica_id=snapshot['politica'],
         accion='COMPENSATE', control=control)

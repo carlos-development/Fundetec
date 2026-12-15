@@ -8,8 +8,8 @@
 <details class="edu-recaudos-disclosure"{% if directa.errors %} open{% endif %}>
 <summary>Administración directa · reglas permanentes</summary>
 <p>Operación ordinaria {% if ordinario %}seleccionada{% else %}desactivada{% endif %}. Guardar reglas no habilita el despacho de pagos.</p>
-<p>Se aplica la versión vigente en la fecha bancaria. Las condiciones institucionales prevalecen. El abono atiende interés causado y reduce plazo. La liquidación excluye interés futuro. Los excedentes quedan disponibles.</p>
-<form method="post" class="edu-recaudos-form">{% csrf_token %}{{ directa.as_p }}
+<p>La regla ordinaria admite cuotas completas, parciales y anticipos con interés primero. Se aplica la versión vigente en la fecha bancaria. Las condiciones institucionales prevalecen. El abono atiende interés causado y reduce plazo. La liquidación excluye interés futuro. Los excedentes quedan disponibles.</p>
+<form method="post" class="edu-recaudos-form edu-ledger-controls">{% csrf_token %}{{ directa.as_p }}
 <button type="submit" name="accion" value="DIRECTA">Guardar versión</button></form>
 {% for p in directas %}<p>{{ p.institucion|default:"General de Aprobado" }} · {{ p.version }} desde {{ p.vigente_desde|date:"d/m/Y" }} · {% if p.reglas.modalidad %}Solo cuota íntegra · máximo vencidas {{ p.reglas.max_cuotas_vencidas }}{% else %}Interés primero, luego capital{% endif %} · {{ p.aprobada_por.get_username }} · {{ p.creada_en|date:"d/m/Y H:i" }}{% if p.es_sintetica %} · Sintética{% endif %}</p>{% endfor %}
 </details>{% endif %}

@@ -99,8 +99,8 @@ class ConfiguracionDirectaForm(forms.Form):
     version = forms.CharField(max_length=80)
     vigente_desde = forms.DateField(label='Primera fecha bancaria aplicable', widget=forms.DateInput(attrs={'type': 'date'}))
     modalidad = forms.ChoiceField(choices=[
-        ('PARTIAL', 'Cuotas y parciales, intereses primero · abonos y liquidación a fecha'),
-        ('FULL_CONTRACTUAL', 'Solo cuota contractual completa, por institución')])
+        ('PARTIAL', 'Interés primero · ordinaria'),
+        ('FULL_CONTRACTUAL', 'Solo cuota íntegra por institución')])
     max_cuotas_vencidas = forms.IntegerField(label='Máximo de vencidas (solo cuota contractual)',
         required=False, min_value=0, max_value=1)
     confirmar = forms.BooleanField(label='Confirmo esta versión permanente y su compatibilidad contractual.')

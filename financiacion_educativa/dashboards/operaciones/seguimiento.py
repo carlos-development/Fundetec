@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django import forms
 from django.core.paginator import Paginator
+from django.db import connection
 from django.db.models import Count, F, Min, Sum, Q
 from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404, render
@@ -76,12 +77,12 @@ def regreso_seguimiento(request):
 
 
 def cuotas_seguimiento(datos, hoy):
+    # Excluir la proyección por obligación, sin repetir la lectura JSON por cuota.
+    proyectadas = anotar_estado_actual(obligaciones_autorizadas()).filter(
+        estado_actual_libro__proyectado=True).order_by().values('pk')
     base = anotar_cuotas(CuotaAmortizacionEducativa.objects.filter(
-        fotografia_id__in=obligaciones_autorizadas().values('pk'),
-    ))
-    # A superseding projection is not an unpaid copy of the original schedule.
-    base = anotar_estado_actual(base, fotografia_ref='fotografia_id').filter(
-        Q(estado_actual_libro__isnull=True) | ~Q(estado_actual_libro__proyectado=True))
+        fotografia_id__in=obligaciones_autorizadas().order_by().values('pk'),
+    ).exclude(fotografia_id__in=proyectadas))
     if datos.get('institucion'):
         base = base.filter(fotografia__solicitud__institucion=datos['institucion'])
     if datos.get('q'):
@@ -137,6 +138,7 @@ def _formulario(request):
 @never_cache
 @requiere_permisos_operativos(PERMISO_SOLICITUDES, recaudos.PERMISO_CONSULTAR)
 @require_GET
+@instantanea_reparto()
 def seguimiento_view(request):
     hoy, form = timezone.localdate(), _formulario(request)
     if not form.is_valid():
@@ -163,18 +165,30 @@ def seguimiento_view(request):
             'capital': foto.estado_actual_libro['capital'], 'primera': primera,
             'cantidad': len(plan), 'url': enlace('seguimiento-detalle', datos, args=[foto.solicitud_id])})
     base = cuotas_seguimiento(datos, hoy)
+    seleccion = seleccionar_bandeja(base, datos['bandeja'], hoy)
+    if connection.vendor == 'postgresql':
+        from .indicadores_cartera import resumen_pagina
+        cifras_por_bandeja, senales, pagina = resumen_pagina(base, datos, hoy)
+        clave = 'fotografia_id__in' if datos['vista'] == 'obligaciones' else 'pk__in'
+        seleccion = seleccion.filter(**{clave: pagina.object_list})
+    else:
+        pagina = None
+        cifras_por_bandeja = {codigo: resumen(seleccionar_bandeja(base, codigo, hoy), codigo == 'aplicados')
+                              for codigo, _ in BANDEJAS}
+        fotos = anotar_seguimiento(obligaciones_autorizadas().filter(pk__in=seleccion.values('fotografia_id')),
+            fotografia_ref='pk', solicitud_ref='solicitud_id', hoy=hoy)
+        senales = fotos.aggregate(ingresos=Sum('ingresos_abiertos', default=0),
+            reportes=Sum('reportes_abiertos', default=0), importe=Sum('importe_ingresos', default=Decimal('0.00')))
     indicadores = []
     for codigo, nombre in BANDEJAS:
-        cifras = resumen(seleccionar_bandeja(base, codigo, hoy), codigo == 'aplicados')
+        cifras = cifras_por_bandeja.setdefault(codigo, dict(cuotas=0, obligaciones=0, importe=Decimal(0)))
+        if codigo == 'aplicados':
+            cifras.setdefault('capital', Decimal(0))
+            cifras.setdefault('intereses', Decimal(0))
         indicadores.append({'codigo': codigo, 'nombre': nombre, **cifras,
             'url': enlace('seguimiento-cartera', datos, bandeja=codigo, vista='cuotas', page=None),
             'activo': datos['bandeja'] == codigo})
-    seleccion = seleccionar_bandeja(base, datos['bandeja'], hoy)
-    totales = resumen(seleccion, datos['bandeja'] == 'aplicados')
-    fotos = anotar_seguimiento(obligaciones_autorizadas().filter(pk__in=seleccion.values('fotografia_id')),
-        fotografia_ref='pk', solicitud_ref='solicitud_id', hoy=hoy)
-    senales = fotos.aggregate(ingresos=Sum('ingresos_abiertos', default=0),
-        reportes=Sum('reportes_abiertos', default=0), importe=Sum('importe_ingresos', default=Decimal('0.00')))
+    totales = cifras_por_bandeja[datos['bandeja']]
     if datos['vista'] == 'obligaciones':
         listado = seleccion.order_by().values('fotografia_id', 'fotografia__solicitud_id',
             'fotografia__solicitud__referencia_externa', 'fotografia__solicitud__institucion__nombre_comercial',
@@ -188,7 +202,10 @@ def seguimiento_view(request):
     else:
         listado = seleccion.select_related('fotografia__solicitud__institucion', 'aplicacion_recaudo').order_by(
             'fecha_vencimiento', 'prioridad', 'fotografia_id', 'numero')
-    pagina = Paginator(listado, 25).get_page(request.GET.get('page'))
+    if pagina is None:
+        pagina = Paginator(listado, 25).get_page(request.GET.get('page'))
+    else:
+        pagina.object_list = list(listado)
     filas = []
     for fila in pagina:
         if datos['vista'] == 'obligaciones':

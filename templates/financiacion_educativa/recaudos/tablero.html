@@ -57,6 +57,7 @@
                 <h2 id="interest-distribution-title">{% include 'financiacion_educativa/recaudos/_icono.html' with icono='diagram-split' only %} Distribución de intereses</h2>
                 <p class="distribution-base">Interés neto aplicado <strong>{{ totales.intereses|cop_recaudo }}</strong></p>
             {% endif %}
+            {% if not reparto_periodo %}<p>Sin convenio comercial aplicable al reparto de intereses. Esta consulta no determina la regla de aplicación del pago.</p>{% endif %}
             {% if reparto_periodo and interes_sin_convenio %}<p>Base con convenio <strong>{{ interes_con_convenio|cop_recaudo }}</strong></p>{% endif %}
             {% if not distribucion_periodo or reparto_periodo.institucion != distribucion_periodo.interes_institucion or reparto_periodo.aprobado != distribucion_periodo.interes_aprobado %}
             <dl>
