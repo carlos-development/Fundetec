@@ -1,9 +1,10 @@
+{% load recaudo_format %}
 {% load financiacion_format %}
 <article class="edu-student-card">
     <p class="edu-eyebrow">{{ opcion.solicitud.institucion.nombre_comercial }}</p><h2>{{ opcion.solicitud.nombre_curso }}</h2>
     {% if opcion.autorizada %}
         <span class="edu-student-status is-applied">Curso autorizado</span>
-        {% if opcion.primera_cuota_pendiente %}<p>Primera cuota sin aplicar &middot; Cuota {{ opcion.primera_cuota_pendiente.numero }}</p><p class="edu-student-amount">{{ opcion.primera_cuota_pendiente.valor_cuota|cop }}</p><p>Vencimiento contractual: {{ opcion.primera_cuota_pendiente.fecha_vencimiento|date:"d/m/Y" }}</p>{% else %}<p>Sin cuotas pendientes de aplicaci&oacute;n en este calendario.</p>{% endif %}
+        {% if opcion.primera_cuota_pendiente %}<p>Primera cuota sin aplicar &middot; Cuota {{ opcion.primera_cuota_pendiente.numero }}</p><p class="edu-student-amount">{{ opcion.primera_cuota_pendiente.valor_cuota|cop_recaudo }}</p><p>Vencimiento contractual: {{ opcion.primera_cuota_pendiente.fecha_vencimiento|date:"d/m/Y" }}</p>{% else %}<p>Sin cuotas pendientes de aplicaci&oacute;n en este calendario.</p>{% endif %}
         <div class="edu-student-card-footer"><span>{{ opcion.cuotas_aplicadas }} de {{ opcion.cuotas_portal|length }} cuotas aplicadas</span><a class="edu-button-secondary" href="{{ opcion.url }}">Ver financiaci&oacute;n</a></div>
     {% else %}
         <span class="edu-student-status">{% if opcion.pendiente_autorizacion %}Autorizaci&oacute;n por verificar{% else %}{{ opcion.destino.titulo }}{% endif %}</span>

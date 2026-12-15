@@ -18,6 +18,9 @@ from .permissions import requiere_permisos_operativos
 
 class VistaPreviaLibroForm(forms.Form):
     modo = forms.ChoiceField(label='Operacion a simular', choices=libro.MODOS)
+    importe = forms.DecimalField(label='Importe a procesar (COP)', required=False,
+        decimal_places=2, max_digits=16, min_value=libro.CENTAVO,
+        help_text='En blanco usa todo el disponible. Para una cuota completa indique el saldo pendiente.')
     politica = forms.ModelChoiceField(label='Politica aprobada', required=False,
         queryset=PoliticaLibroEducativo.objects.none(), empty_label='Escenario sintetico: no contabilizable')
 
@@ -50,7 +53,7 @@ def consulta_view(request, ingreso_id):
         error_estado = None
     ultima = ingreso.reporte.fotografia.movimientos_libro.order_by('-secuencia').first()
     compensable = ultima if (ultima and ultima.ingreso_id == ingreso.pk and ultima.tipo != 'COMPENSATION'
-        and ultima.actor_id != request.user.pk) else None
+        and (request.user.is_superuser or ultima.actor_id != request.user.pk)) else None
     return render(request, 'financiacion_educativa/recaudos/libro.html', _contexto(request,
         ingreso=ingreso, movimientos=movimientos, estado_libro=estado, error_estado=error_estado,
         puede_aplicar=request.user.has_perm(PERMISO_APLICAR),
@@ -64,7 +67,17 @@ def consulta_view(request, ingreso_id):
 def preview_view(request, ingreso_id):
     _habilitado()
     ingreso = get_object_or_404(ConciliacionRecaudoEducativo, pk=ingreso_id)
-    form = VistaPreviaLibroForm(request.GET or {'modo': 'PARTIAL'}, ingreso=ingreso)
+    inicial = {'modo': 'PARTIAL'}
+    if not request.GET and gobierno.operacion_ordinaria():
+        try:
+            politica = gobierno.resolver_politica(ingreso.reporte.solicitud.institucion_id, ingreso.fecha_efectiva)
+        except ValidationError:
+            pass
+        else:
+            inicial['politica'] = politica.pk
+            if libro.es_cuota_contractual(politica.reglas):
+                inicial['modo'] = 'FULL'
+    form = VistaPreviaLibroForm(request.GET or inicial, ingreso=ingreso)
     resultado = None
     confirmacion = None
     error = None
@@ -74,13 +87,14 @@ def preview_view(request, ingreso_id):
             try:
                 libro.contabilizar(ingreso_id=ingreso.pk, actor=request.user, **confirmacion.cleaned_data)
             except ValidationError as exc:
-                confirmacion.add_error(None, exc)
+                error = exc.messages
             else:
                 return redirect('financiacion_educativa_web:operaciones:libro-ingreso', ingreso_id=ingreso.pk)
     elif form.is_valid():
         try:
             resultado, token = libro.preparar_preview(ingreso_id=ingreso.pk, actor=request.user,
-                modo=form.cleaned_data['modo'], politica_id=getattr(form.cleaned_data['politica'], 'pk', None))
+                modo=form.cleaned_data['modo'], importe=form.cleaned_data['importe'],
+                politica_id=getattr(form.cleaned_data['politica'], 'pk', None))
             confirmacion = ConfirmarLibroForm(initial={'token': token, 'clave': uuid4()})
         except ValidationError as exc:
             error = exc.messages

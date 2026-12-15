@@ -254,9 +254,12 @@ def obligacion_detalle_view(request, application_id):
             formulario.add_error('fecha_corte',
                 f'Elige el {fecha_autorizacion:%d/%m/%Y} o una fecha posterior. '
                 'Ese es el día de autorización efectiva del plan en hora de Bogotá.')
+        from financiacion_educativa.services.libro_pagos import resumen_vigente
+        actual = resumen_vigente(fotografia, timezone.localdate()) if (
+            valido and not fecha_autorizacion and fotografia.movimientos_libro.exists()) else None
         return render(request, 'financiacion_educativa/dashboards/operaciones/obligacion_detalle.html',
             _contexto(request, seccion='obligaciones', obligacion=presentar_obligacion(fotografia),
-                fotografia=fotografia, cuotas=fotografia.cuotas.select_related('aplicacion_recaudo'),
+                fotografia=fotografia, saldo_actual=actual, cuotas=fotografia.cuotas.select_related('aplicacion_recaudo'),
                 formulario_corte=formulario, fecha_corte=fecha_corte, filtros_regreso=regreso,
                 mostrar_aplicaciones='capital_pendiente' in saldo, **saldo),
             status=200 if formulario.is_valid() else 400)

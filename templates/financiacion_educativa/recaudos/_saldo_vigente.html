@@ -1,0 +1,14 @@
+{% load recaudo_format %}
+{% if saldo_actual %}
+<section class="edu-dashboard-panel">
+<h2>Saldo vigente del libro</h2>
+<dl class="edu-recaudos-summary">
+<div><dt>Capital pendiente</dt><dd>{{ saldo_actual.capital|cop_recaudo }}</dd></div>
+<div><dt>Interés pendiente programado</dt><dd>{{ saldo_actual.intereses|cop_recaudo }}</dd></div>
+{% if saldo_actual.causados != None %}<div><dt>Interés causado pendiente hoy</dt><dd>{{ saldo_actual.causados|cop_recaudo }}</dd></div>{% endif %}
+<div><dt>Saldo programado con intereses futuros</dt><dd>{{ saldo_actual.saldo|cop_recaudo }}</dd></div>
+{% if saldo_actual.primera %}<div><dt>Pendiente del {{ saldo_actual.primera.fecha }}</dt><dd>{{ saldo_actual.restante|cop_recaudo }}</dd></div>{% endif %}
+</dl>
+<p>Consulta actual. No representa un corte histórico ni una liquidación anticipada.</p>
+</section>
+{% endif %}

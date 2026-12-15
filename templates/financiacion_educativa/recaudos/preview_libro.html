@@ -4,9 +4,24 @@
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
 <header class="edu-dashboard-heading"><h1>Vista previa de aplicacion</h1><p>{{ ingreso.reporte.solicitud.referencia_externa }}</p></header>
 <p class="edu-recaudos-notice">Simulacion: no contabiliza dinero ni cierra la obligacion. Sin politica aprobada, las alternativas son exclusivamente sinteticas.</p>
-<form method="get" class="edu-recaudos-form edu-ledger-controls">{{ form.as_p }}<button type="submit">Previsualizar</button></form>
+<p>Fecha bancaria {{ ingreso.fecha_efectiva|date:"d/m/Y" }} · Recibido {{ ingreso.monto_recibido|cop_recaudo }}</p>
+<p>Cuotas ordinarias y anticipadas usan el interés programado. El abono extraordinario cubre primero el interés causado y reduce el plazo. La liquidación excluye interés futuro.</p>
+<form method="get"  class="edu-recaudos-form edu-ledger-controls">{{ form.as_p }}<button type="submit">Previsualizar</button></form>
 {% if error %}<div role="alert">{% for mensaje in error %}<p>{{ mensaje }}</p>{% endfor %}</div>{% endif %}
-{% if resultado %}<h2>{{ resultado.version }}</h2><dl class="edu-recaudos-summary"><div><dt>Disponible del ingreso</dt><dd>{{ resultado.resultado.importe|cop_recaudo }}</dd></div><div><dt>A capital</dt><dd>{{ resultado.resultado.capital|cop_recaudo }}</dd></div><div><dt>A intereses</dt><dd>{{ resultado.resultado.intereses|cop_recaudo }}</dd></div><div><dt>Sin destino</dt><dd>{{ resultado.resultado.sin_destino|cop_recaudo }}</dd></div><div><dt>Capital posterior proyectado</dt><dd>{{ resultado.resultado.despues.capital|cop_recaudo }}</dd></div><div><dt>Intereses futuros excluidos</dt><dd>{{ resultado.resultado.intereses_futuros_excluidos|cop_recaudo }}</dd></div></dl>
+{% if resultado %}<h2>{{ resultado.version }}</h2><dl class="edu-recaudos-summary"><div><dt>Disponible del ingreso</dt><dd>{{ resultado.resultado.disponible_antes|cop_recaudo }}</dd></div>
+<div><dt>Importe seleccionado</dt><dd>{{ resultado.resultado.importe|cop_recaudo }}</dd></div>
+<div><dt>Capital anterior</dt><dd>{{ resultado.estado.capital|cop_recaudo }}</dd></div>
+<div><dt>Disponible posterior del ingreso</dt><dd>{{ resultado.resultado.disponible_despues|cop_recaudo }}</dd></div>
+{% if resultado.modo == 'PRINCIPAL' or resultado.modo == 'PAYOFF' %}
+<div><dt>Cuotas vencidas</dt><dd>{{ resultado.resultado.cuotas_vencidas }}</dd></div>
+<div><dt>Intereses vencidos</dt><dd>{{ resultado.resultado.intereses_vencidos|cop_recaudo }}</dd></div>
+<div><dt>Causados del período</dt><dd>{{ resultado.resultado.causados_periodo|cop_recaudo }}</dd></div>
+{% else %}<div><dt>Primera pendiente · antes / después</dt><dd>{{ resultado.resultado.saldo_primera_antes|cop_recaudo }} / {{ resultado.resultado.saldo_primera_despues|cop_recaudo }}</dd></div>{% endif %}
+<div><dt>Interés programado restante</dt><dd>{{ resultado.resultado.intereses_restantes|cop_recaudo }}</dd></div>
+<div><dt>{% if resultado.modo == 'PAYOFF' %}Liquidación a fecha bancaria{% else %}Aplicación prevista{% endif %}</dt><dd>{{ resultado.resultado.aplicado|cop_recaudo }}</dd></div><div><dt>A capital</dt><dd>{{ resultado.resultado.capital|cop_recaudo }}</dd></div><div><dt>A intereses</dt><dd>{{ resultado.resultado.intereses|cop_recaudo }}</dd></div><div><dt>Sin destino</dt><dd>{{ resultado.resultado.sin_destino|cop_recaudo }}</dd></div><div><dt>Capital posterior proyectado</dt><dd>{{ resultado.resultado.despues.capital|cop_recaudo }}</dd></div><div><dt>Intereses futuros excluidos</dt><dd>{{ resultado.resultado.intereses_futuros_excluidos|cop_recaudo }}</dd></div></dl>
+{% if resultado.modo == 'PAYOFF' %}<p>Ahorro frente al plan restante {{ resultado.resultado.intereses_futuros_excluidos|cop_recaudo }}.</p>{% endif %}
+{% if resultado.resultado.despues.plan %}<p>Próximo vencimiento {{ resultado.resultado.despues.plan.0.fecha }}</p>{% endif %}
+<ul>{% for linea in resultado.resultado.lineas %}<li>{{ linea.periodo }} · {% if linea.concepto == 'INTEREST' %}Interés{% elif linea.concepto == 'CAPITAL' %}Capital{% else %}Excedente sin aplicar{% endif %} {{ linea.importe|cop_recaudo }}</li>{% endfor %}</ul>
 <details><summary>Plan restante proyectado · {{ resultado.resultado.despues.plan|length }} cuotas</summary><ul>{% for cuota in resultado.resultado.despues.plan %}<li>{{ cuota.fecha }} · Capital {{ cuota.capital|cop_recaudo }} · Intereses {{ cuota.interes|cop_recaudo }}</li>{% empty %}<li>Sin cuotas proyectadas. Esta vista previa no cierra la obligacion.</li>{% endfor %}</ul></details>{% endif %}
 {% if confirmacion.errors %}<div role="alert">{{ confirmacion.errors }}</div>{% endif %}
 {% if bloqueo %}<div role="status">{{ bloqueo }}</div>{% endif %}

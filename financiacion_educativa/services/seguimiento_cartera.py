@@ -17,14 +17,14 @@ def reportes_abiertos(fotografia):
     disponibles = anotar_ingresos(ConciliacionRecaudoEducativo.objects.all()).filter(disponible_libro__gt=0)
     return ReporteRecaudoEducativo.objects.filter(
         fotografia_id=fotografia.pk, solicitud_id=fotografia.solicitud_id,
-        rechazo__isnull=True,
+        rechazo__isnull=True, vinculo__isnull=True,
     ).filter(Q(conciliacion__isnull=True) | Q(conciliacion__in=disponibles.values('pk')))
 
 
 def anotar_seguimiento(consulta, *, fotografia_ref, solicitud_ref, hoy):
     movimientos = ReporteRecaudoEducativo.objects.filter(
         fotografia_id=OuterRef(fotografia_ref), solicitud_id=OuterRef(solicitud_ref),
-        rechazo__isnull=True,
+        rechazo__isnull=True, vinculo__isnull=True,
     ).order_by()
     ingresos = anotar_ingresos(ConciliacionRecaudoEducativo.objects.filter(
         reporte__fotografia_id=OuterRef(fotografia_ref), reporte__solicitud_id=OuterRef(solicitud_ref),
@@ -44,7 +44,7 @@ def anotar_seguimiento(consulta, *, fotografia_ref, solicitud_ref, hoy):
             total=Sum('disponible_libro')).values('total')), Decimal('0.00')),
         primera_pendiente=Subquery(pendientes.values('numero')[:1]),
         primera_fecha=Subquery(pendientes.values('fecha_vencimiento')[:1]),
-        primera_importe=Subquery(pendientes.values('valor_cuota')[:1]),
+        primera_importe=Subquery(pendientes.values('pendiente_neto')[:1]),
         vencidas_obligacion=cantidad(pendientes.filter(fecha_vencimiento__lt=hoy).order_by()),
     )
     return consulta.annotate(

@@ -112,7 +112,7 @@ def seleccionar_bandeja(base, bandeja, hoy):
 
 def resumen(consulta, aplicada=False):
     campos = dict(cuotas=Count('pk'), obligaciones=Count('fotografia_id', distinct=True),
-        importe=Sum('valor_cuota', default=Decimal('0.00')))
+        importe=Sum('pendiente_neto', default=Decimal('0.00')))
     if aplicada:
         campos.update(capital=Sum('capital_cubierto', default=Decimal('0.00')),
             intereses=Sum('interes_cubierto', default=Decimal('0.00')))
@@ -180,7 +180,7 @@ def seguimiento_view(request):
             'fotografia__solicitud__referencia_externa', 'fotografia__solicitud__institucion__nombre_comercial',
             'primera_pendiente', 'primera_fecha', 'primera_importe', 'vencidas_obligacion',
             'ingresos_abiertos', 'reportes_abiertos', 'importe_ingresos', 'estado_recaudo', 'prioridad',
-        ).annotate(cantidad=Count('pk'), importe=Sum('valor_cuota'), fecha=Min('fecha_vencimiento')).order_by(
+        ).annotate(cantidad=Count('pk'), importe=Sum('pendiente_neto'), fecha=Min('fecha_vencimiento')).order_by(
             'fecha', 'prioridad', 'fotografia_id')
         if datos['bandeja'] == 'aplicados':
             listado = listado.annotate(capital=Sum('capital_cubierto'),
@@ -198,7 +198,7 @@ def seguimiento_view(request):
         else:
             dato = {'solicitud_id': fila.fotografia.solicitud_id, 'referencia': fila.fotografia.solicitud.referencia_externa,
                 'institucion': fila.fotografia.solicitud.institucion.nombre_comercial,
-                'numero': fila.numero, 'fecha': fila.fecha_vencimiento, 'importe': fila.valor_cuota,
+                'numero': fila.numero, 'fecha': fila.fecha_vencimiento, 'importe': fila.pendiente_neto,
                 'estado_recaudo': fila.estado_recaudo, 'primera_pendiente': fila.primera_pendiente}
             if datos['bandeja'] == 'aplicados':
                 aplicacion = getattr(fila, 'aplicacion_recaudo', None)
@@ -246,7 +246,7 @@ def detalle_view(request, application_id):
     for reporte in movimientos:
         ingreso = getattr(reporte, 'conciliacion', None)
         revision = bool(ingreso and (not primera or not reporte.admite_aplicacion_cuota
-            or ingreso.monto_recibido != primera.valor_cuota or ingreso.monto_recibido != reporte.monto_reportado))
+            or disponibles[ingreso.pk] != primera.pendiente_neto or ingreso.monto_recibido != reporte.monto_reportado))
         abiertos.append({'importe': disponibles[ingreso.pk] if ingreso else reporte.monto_reportado,
             'confirmado': ingreso is not None, 'revision': revision,
             'url': enlace('recaudo-detalle', datos, args=[reporte.pk]) + '&origen=cartera'})
@@ -259,6 +259,7 @@ def detalle_view(request, application_id):
         url_accion = abiertos[0]['url']
     else:
         accion, url_accion = 'Ver obligaci\u00f3n', url_obligacion
+    from financiacion_educativa.services.libro_pagos import resumen_vigente
     ingresos_libro = ConciliacionRecaudoEducativo.objects.filter(reporte__fotografia=foto)
     cuota_reparto = None
     detalles_reparto = []
@@ -308,6 +309,7 @@ def detalle_view(request, application_id):
             cuota_reparto=cuota_reparto, detalles_reparto=detalles_reparto, total_reparto=total_reparto,
             tasas_cuota=tasas_cuota.pop() if len(tasas_cuota) == 1 else None,
             reparto_obligacion=reparto_obligacion, regreso_tablero=regreso_tablero,
+            saldo_actual=resumen_vigente(foto, timezone.localdate()),
             resumen_libro=resumen_ingresos(ingresos_libro),
             proyeccion_libro=foto.estado_actual_libro if foto.estado_actual_libro and foto.estado_actual_libro['proyectado'] else None,
             libro_proyectado=foto.movimientos_libro.exists(),

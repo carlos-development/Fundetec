@@ -85,7 +85,7 @@ class SeguimientoCarteraTests(DatosSeguimiento, TestCase):
         self.assertEqual(total['cuotas'], vencidas.count())
         self.assertEqual(total['obligaciones'], 1)
         self.assertEqual(total['importe'], sum(c.valor_cuota for c in vencidas))
-        self.assertContains(respuesta, 'Importe contractual')
+        self.assertContains(respuesta, 'Importe pendiente')
         self.assertEqual([f['fecha'] for f in respuesta.context['filas']], sorted(c.fecha_vencimiento for c in vencidas))
 
     def test_primera_cuota_es_numero_uno_no_primera_pendiente(self):
