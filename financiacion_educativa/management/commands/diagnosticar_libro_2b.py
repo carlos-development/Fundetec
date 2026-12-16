@@ -94,13 +94,13 @@ class Command(BaseCommand):
                 'ambiente': settings.DEPLOYMENT_ENVIRONMENT,
                 'flag': settings.FINANCIACION_EDUCATIVA_LIBRO_ENABLED,
                 'institucion_id': institucion.pk, 'desde': desde, 'hasta': hasta,
-                'piloto_activo': bool(control and control.activo),
+                'ordinario': gobierno.operacion_ordinaria(), 'piloto_activo': bool(control and control.activo),
                 'institucion_piloto_id': control.institucion_id if control else None,
                 'revision_control': control.revision if control else None,
                 'piloto_caso_unico': bool(control and control.caso_unico),
                 'politica_a_fecha_hasta': estado_politica,
                 'politicas_historicas_sin_gobernanza': PoliticaLibroEducativo.objects.filter(
-                    institucion=institucion, propuesta__isnull=True).count(),
+                    institucion=institucion, propuesta__isnull=True, directa=False).count(),
                 'totales': totales, 'cantidad_ingresos': consulta.count(), 'evaluados': len(casos),
                 'cuadra': totales['recibido'] == totales['capital'] + totales['intereses'] + totales['sin_destino'],
                 'clasificacion': bloqueos, 'casos': casos}

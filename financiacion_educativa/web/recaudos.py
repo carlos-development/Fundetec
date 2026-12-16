@@ -53,7 +53,7 @@ def _reportes():
     from financiacion_educativa.services.libro_pagos import anotar_reportes
     return anotar_reportes(ReporteRecaudoEducativo.objects.select_related(
         'solicitud__institucion', 'receptor__cuenta', 'comprobante', 'conciliacion__aplicacion__cuota',
-        'conciliacion__cuenta', 'reportado_por', 'rechazo',
+        'conciliacion__cuenta', 'reportado_por', 'rechazo', 'vinculo__ingreso',
     )).order_by('-creado_en', 'pk')
 
 
@@ -190,11 +190,20 @@ def registrar_pago_recibido_view(request, application_id):
     form = (_datos_conservados(request, RegistrarPagoRecibidoForm, actor=request.user, initial=inicial)
         if auxiliar else RegistrarPagoRecibidoForm(request.POST if request.method == 'POST' else None,
             actor=request.user, initial=inicial))
+    coincidencias = []
     evidencia_form = EvidenciaBancariaForm()
     if request.method == 'POST' and request.POST.get('accion') == 'evidencia':
         evidencia_form = _cargar_evidencia(request)
     elif request.method == 'POST' and not auxiliar and form.is_valid():
         try:
+            if request.POST.get('revisado') != 'on':
+                coincidencias = list(servicios.coincidencias_bancarias(fotografia=fotografia, **{
+                    k: form.cleaned_data[k] for k in ('cuenta_id', 'monto', 'fecha', 'referencia', 'evidencia_id')
+                })[:10])
+                if coincidencias and not ConciliacionRecaudoEducativo.objects.filter(
+                    cuenta_id=form.cleaned_data['cuenta_id'],
+                    referencia_verificada=form.cleaned_data['referencia']).exists():
+                    raise ValidationError('Posible coincidencia por importe o por archivo, incluso en otra fecha. Revise los ingresos.')
             ingreso, existente = servicios.registrar_pago_recibido(solicitud_id=application_id, actor=request.user, **form.cleaned_data)
         except ValidationError as error:
             _error(form, error)
@@ -205,6 +214,9 @@ def registrar_pago_recibido_view(request, application_id):
     evidencia_form.use_required_attribute = False
     return render(request, 'financiacion_educativa/recaudos/registrar_recibido.html', _contexto(request,
         fotografia=fotografia, form=form, evidencia_form=evidencia_form,
+        coincidencias=coincidencias, por_revisar=servicios.reportes_por_revisar(fotografia),
+        recientes=ConciliacionRecaudoEducativo.objects.filter(
+            reporte__fotografia=fotografia).order_by('-confirmada_en')[:10],
         evidencias=_evidencias_del_operador(request.user)))
 
 
@@ -229,7 +241,7 @@ def bandeja_view(request):
                 confirmados = confirmados.filter(**{f'fecha_efectiva__{lookup}': filtros[clave]})
     elif request.GET:
         reportes, confirmados = reportes.none(), confirmados.none()
-    pendientes = reportes.filter(conciliacion__isnull=True, rechazo__isnull=True)
+    pendientes = reportes.filter(conciliacion__isnull=True, rechazo__isnull=True, vinculo__isnull=True)
     por_aplicar = reportes.filter(conciliacion__isnull=False, dinero_sin_destino__gt=0)
     aplicados = reportes.filter(dinero_aplicado__gt=0)
     pestanas = []
@@ -271,8 +283,20 @@ def detalle_operativo_view(request, reporte_id):
 def _render_detalle(request, reporte, *, confirmar_form=None, evidencia_form=None, rechazar_form=None, error_aplicacion=None, aplicar_form=None):
     cuota_aplicable = None
     ingreso = getattr(reporte, 'conciliacion', None)
+    candidatos = []
+    repetidos = False
+    if reporte.comprobante_id and not ingreso and not hasattr(reporte, 'vinculo'):
+        repetidos = ReporteRecaudoEducativo.objects.filter(
+            fotografia_id=reporte.fotografia_id, comprobante__sha256=reporte.comprobante.sha256,
+        ).exclude(pk=reporte.pk).exists()
+        candidatos = ConciliacionRecaudoEducativo.objects.filter(
+            reporte__fotografia_id=reporte.fotografia_id,
+            cuenta_id=reporte.receptor.cuenta_id,
+        ).order_by('-fecha_efectiva', 'pk')
+
     puede_aplicar = request.user.has_perm(aplicacion_cuotas.PERMISO_APLICAR)
-    if puede_aplicar and ingreso and not hasattr(ingreso, 'aplicacion'):
+    from financiacion_educativa.services.gobernanza_libro import operacion_ordinaria
+    if puede_aplicar and ingreso and not operacion_ordinaria() and not hasattr(ingreso, 'aplicacion'):
         try:
             cuota_aplicable, vista_previa = aplicacion_cuotas.preparar_vista_previa(reporte=reporte, actor=request.user)
             if aplicar_form is None:
@@ -291,7 +315,7 @@ def _render_detalle(request, reporte, *, confirmar_form=None, evidencia_form=Non
     except (InvalidOperation, ValueError):
         mostrar_diferencia = False
     return render(request, 'financiacion_educativa/recaudos/detalle_operativo.html', _contexto(request,
-        reporte=reporte, confirmar_form=confirmar_form, mostrar_diferencia=mostrar_diferencia,
+        reporte=reporte, modo_ordinario=operacion_ordinaria(), candidatos=candidatos, repetidos=repetidos, confirmar_form=confirmar_form, mostrar_diferencia=mostrar_diferencia,
         evidencia_form=evidencia_form,
         rechazar_form=rechazar_form if rechazar_form is not None else RechazarReporteForm(),
         puede_conciliar=request.user.is_active and request.user.has_perm(servicios.PERMISO_CONCILIAR),
@@ -331,6 +355,18 @@ def confirmar_view(request, reporte_id):
     reporte = get_object_or_404(_reportes(), pk=reporte_id)
     if reporte.origen == 'OPERATIONS':
         return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte.pk)
+    if request.POST.get('accion') == 'vincular':
+        try:
+            if request.POST.get('confirmar_vinculo') != 'on':
+                raise ValidationError('Confirme el cotejo con el movimiento bancario.')
+            vinculo, _ = servicios.vincular_reporte(
+                actor=request.user, reporte_id=reporte.pk, ingreso_id=request.POST.get('ingreso'),
+                motivo=request.POST.get('motivo'))
+        except ValidationError as error:
+            messages.error(request, ' '.join(error.messages))
+            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte.pk)
+        messages.success(request, 'Comprobante asociado al ingreso original sin registrar dinero adicional.')
+        return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=vinculo.ingreso.reporte_id)
     form = ConfirmarRecaudoForm(request.POST, actor=request.user)
     if form.is_valid():
         try:

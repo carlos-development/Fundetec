@@ -4,6 +4,11 @@
 {% block title %}Estado del reporte | Aprobado{% endblock %}
 {% block content %}<section class="edu-page-band"><div class="edu-page-shell edu-recaudos-shell edu-breb-student">
 <p class="edu-breb-course">{{ solicitud.nombre_curso }}</p>
+{% if reporte.vinculo %}
+<h1>Reporte asociado</h1>
+<p>Este comprobante corresponde a un ingreso ya confirmado. El dinero se cuenta una sola vez.</p>
+<a href="{% url 'financiacion_educativa_web:reporte-pago' solicitud.pk reporte.vinculo.ingreso.reporte_id %}">Ver seguimiento del ingreso</a>
+{% else %}
 <section class="edu-breb-status{% if reporte.conciliacion %} is-confirmed{% elif reporte.rechazo or reporte.comprobante.estado_escaneo == 'BLOCKED' %} is-warning{% endif %}" aria-labelledby="estado-reporte">
     <span class="edu-breb-eyebrow">{% if reporte.conciliacion %}{% include 'financiacion_educativa/recaudos/_icono.html' with icono='bank' only %}{% else %}{% include 'financiacion_educativa/recaudos/_icono.html' with icono='inbox' only %}{% endif %} Tu reporte de transferencia</span>
     <h1 id="estado-reporte">{% if reporte.conciliacion %}Transferencia confirmada{% elif reporte.rechazo %}{{ reporte.estado_publico }}{% else %}Tu pago está en revisión{% endif %}</h1>
@@ -47,6 +52,7 @@
     {% include 'financiacion_educativa/recaudos/_icono.html' with icono='calendar3' only %}
     <div><h2>Próxima cuota · {{ cuota_pendiente.numero }}</h2><strong>{{ cuota_pendiente.valor_cuota|cop_recaudo }}</strong><p>Vencimiento {{ cuota_pendiente.fecha_vencimiento|date:"d/m/Y" }}</p></div>
 </section>
+{% endif %}
 {% endif %}
 <p><a href="{% url 'financiacion_educativa_web:pagos' solicitud.pk %}">Volver a pagos y reportes</a></p>
 </div></section>{% endblock %}

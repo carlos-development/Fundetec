@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import F, OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -93,6 +93,22 @@ class DecisionForm(forms.Form):
     confirmar = forms.BooleanField(label='Confirmo la decision y su respaldo')
 
 
+class ConfiguracionDirectaForm(forms.Form):
+    institucion_id = forms.ModelChoiceField(label='Excepción institucional', required=False,
+        queryset=Institucion.objects.all(), empty_label='General de Aprobado')
+    version = forms.CharField(max_length=80)
+    vigente_desde = forms.DateField(label='Primera fecha bancaria aplicable', widget=forms.DateInput(attrs={'type': 'date'}))
+    modalidad = forms.ChoiceField(choices=[
+        ('PARTIAL', 'Interés primero · ordinaria'),
+        ('FULL_CONTRACTUAL', 'Solo cuota íntegra por institución')])
+    max_cuotas_vencidas = forms.IntegerField(label='Máximo de vencidas (solo cuota contractual)',
+        required=False, min_value=0, max_value=1)
+    confirmar = forms.BooleanField(label='Confirmo esta versión permanente y su compatibilidad contractual.')
+
+    def clean_institucion_id(self):
+        return getattr(self.cleaned_data['institucion_id'], 'pk', None)
+
+
 class ControlForm(InstitucionForm):
     activo = forms.ChoiceField(choices=[('OFF', 'Detener nuevas escrituras'), ('ON', 'Activar piloto limitado')])
     modalidad = forms.ChoiceField(required=False, label='Modalidad del piloto',
@@ -123,8 +139,19 @@ class AlcanceForm(InstitucionForm):
 @require_http_methods(['GET', 'POST'])
 def listado_view(request):
     selector = InstitucionForm(request.GET or None, actor=request.user, auto_id='consulta_%s')
-    form = PrepararForm(request.POST or None, actor=request.user)
-    if request.method == 'POST' and form.is_valid():
+    es_directa = request.method == 'POST' and request.POST.get('accion') == 'DIRECTA'
+    if es_directa and not request.user.is_superuser:
+        raise PermissionDenied
+    directa = ConfiguracionDirectaForm(request.POST if es_directa else None, prefix='directa')
+    if es_directa and directa.is_valid():
+        try:
+            gobierno.configurar_directamente(actor=request.user, **directa.cleaned_data)
+        except ValidationError as error:
+            directa.add_error(None, ' '.join(error.messages))
+        else:
+            return redirect('financiacion_educativa_web:operaciones:politicas-libro')
+    form = PrepararForm(request.POST if not es_directa and request.method == 'POST' else None, actor=request.user)
+    if not es_directa and request.method == 'POST' and form.is_valid():
         datos = form.cleaned_data
         try:
             propuesta = gobierno.preparar_politica(institucion_id=datos['institucion'].pk, reglas=datos['reglas'],
@@ -140,7 +167,10 @@ def listado_view(request):
         gobierno.puede_consultar_politicas(request.user, institucion.pk)
         propuestas = PropuestaPoliticaLibro.objects.filter(institucion=institucion).prefetch_related('eventos').order_by('-pk')
     return render(request, 'financiacion_educativa/recaudos/politicas.html', _contexto(request, seccion_operativa='politicas-libro',
-        selector=selector, form=form, propuestas=propuestas, control=ControlPilotoLibro.objects.get(pk=1)))
+        selector=selector, form=form, propuestas=propuestas, directa=directa,
+        ordinario=gobierno.operacion_ordinaria(),
+        directas=PoliticaLibroEducativo.objects.filter(directa=True).select_related(
+            'institucion', 'aprobada_por').order_by('-creada_en') if request.user.is_superuser else [], control=ControlPilotoLibro.objects.get(pk=1)))
 
 
 @never_cache

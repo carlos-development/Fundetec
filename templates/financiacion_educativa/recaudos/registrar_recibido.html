@@ -1,5 +1,5 @@
 {% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
-{% load static %}
+{% load static recaudo_format %}
 {% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
 <header class="edu-dashboard-heading"><a href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' fotografia.solicitud_id %}">Volver a la obligacion</a><h1>Registrar pago recibido</h1><p>{{ fotografia.solicitud.referencia_externa }} &middot; {{ fotografia.solicitud.nombre_curso }}</p></header>
@@ -8,6 +8,11 @@
 <form method="post" enctype="multipart/form-data" class="edu-recaudos-form">{% csrf_token %}
 {% include "financiacion_educativa/recaudos/_errores.html" with form=form %}{{ form.clave }}
 <div class="edu-ops-columns">
+<section class="edu-recaudos-band"><h2>Antes de registrar</h2>
+<p>Compara la referencia, la fecha y el importe. Si ya existe el reporte, ábrelo para confirmar el ingreso desde allí.</p>
+{% for r in por_revisar %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' r.pk %}">Revisar reporte · {{ r.fecha_declarada|date:"d/m/Y" }} · {{ r.monto_reportado|cop_recaudo }} · {{ r.referencia_declarada }}</a></p>{% empty %}<p>Sin reportes pendientes de verificación.</p>{% endfor %}
+{% for i in recientes %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' i.reporte_id %}">Ya confirmado · {{ i.fecha_efectiva|date:"d/m/Y" }} · {{ i.monto_recibido|cop_recaudo }} · {{ i.referencia_verificada }}</a></p>{% endfor %}
+</section>
 <section class="edu-recaudos-band"><h2>Datos del ingreso</h2>
 {% include "financiacion_educativa/recaudos/_campo.html" with field=form.cuenta_id %}
 <div class="edu-recaudos-form-row">{% include "financiacion_educativa/recaudos/_campo.html" with field=form.monto %}{% include "financiacion_educativa/recaudos/_campo.html" with field=form.fecha %}</div>
@@ -19,5 +24,9 @@
 <section class="edu-recaudos-band"><h2>Verificar y registrar</h2>
 {% include "financiacion_educativa/recaudos/_campo.html" with field=form.evidencia_id %}
 <p class="edu-recaudos-caption">Verifica la cuenta, referencia, monto y fecha en el banco. Si el movimiento ya existe, se abrira su recaudo sin duplicarlo.</p>
-<button type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Registrar ingreso bancario</button></section></form>
+{% if coincidencias %}
+{% for i in coincidencias %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' i.reporte_id %}">Comparar con {{ i.referencia_verificada }} · {{ i.fecha_efectiva|date:"d/m/Y" }} · {{ i.monto_recibido|cop_recaudo }}</a></p>{% endfor %}
+<label><input type="checkbox" name="revisado"> Verifiqué que es otro movimiento bancario.</label>
+{% endif %}
+<button type="submit"><i class="bi bi-check2-circle"  aria-hidden="true"></i> Registrar ingreso bancario</button></section></form>
 </div>{% endblock %}

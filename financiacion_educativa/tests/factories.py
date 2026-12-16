@@ -39,6 +39,7 @@ def crear_solicitud(
     usuario=None,
     correo=None,
     plazo_meses=12,
+    valor_plan=Decimal('1000000.00'),
 ):
     institucion = institucion or crear_institucion()
     correo_solicitud = correo or (
@@ -60,7 +61,7 @@ def crear_solicitud(
             celular='3001234567',
             correo=correo_solicitud,
             direccion='Calle 10 # 20-30',
-            valor_plan=Decimal('1000000.00'),
+            valor_plan=valor_plan,
             plazo_meses=plazo_meses,
             nombre_curso='Tecnico en Sistemas',
             tipo_curso='TECNICO',

@@ -360,6 +360,8 @@ class ConcurrenciaIngresoOperacionesTests(DatosIngresoOperaciones, TransactionTe
         otra, _, _, _ = self.contrato('OPS-OTHER-TENANT', self.otra)
         resultados, errores = self.paralelos([lambda: self.registrar(),
             lambda: self.registrar(solicitud_id=otra.pk, clave=uuid4())])
-        self.assertEqual(errores, [])
-        self.assertEqual(resultados[0][0].pk, resultados[1][0].pk)
+        self.assertEqual(len(resultados), 1)
+        self.assertEqual(len(errores), 1)
+        self.assertIsInstance(errores[0], ValidationError)
+        self.assertIn('Conflicto bancario', str(errores[0]))
         self.assertEqual(ConciliacionRecaudoEducativo.objects.count(), 1)

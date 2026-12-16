@@ -18,9 +18,11 @@ def calendario_del_portal(fotografia):
     cuotas = list(anotar_cuotas(fotografia.cuotas.all()).annotate(
         aplicada=F('cubierta_libro'),
     ).order_by('numero').values(
-        'numero', 'fecha_vencimiento', 'valor_cuota', 'capital', 'interes', 'aplicada',
+        'numero', 'fecha_vencimiento', 'valor_cuota', 'capital', 'interes', 'aplicada', 'pendiente_neto',
     ))
     primera = next((c for c in cuotas if not c['aplicada']), None)
+    if primera:
+        primera = {**primera, 'valor_cuota': primera['pendiente_neto']}
     estado = fotografia.movimientos_libro.order_by('-secuencia').values_list('estado_despues', flat=True).first()
     proyectado = bool(estado and estado['proyectado'])
     if proyectado:
@@ -74,7 +76,7 @@ def contexto_financiacion_del_portal(fotografia):
     filas = anotar_reportes(ReporteRecaudoEducativo.objects.filter(
         solicitud_id=fotografia.solicitud_id, fotografia=fotografia,
     )).order_by('-creado_en', '-pk').values(
-        'id', 'monto_reportado', 'fecha_declarada',
+        'id', 'monto_reportado', 'fecha_declarada', 'vinculo__id',
         'conciliacion__monto_recibido', 'conciliacion__fecha_efectiva',
         'conciliacion__aplicacion__cuota__numero', 'rechazo__motivo_publico',
         'dinero_aplicado', 'dinero_sin_destino',
@@ -86,9 +88,11 @@ def contexto_financiacion_del_portal(fotografia):
         numero = fila['conciliacion__aplicacion__cuota__numero']
         confirmada = fila['conciliacion__monto_recibido'] is not None
         hay_confirmadas_por_aplicar |= confirmada and fila['dinero_sin_destino'] > 0
-        hay_reportes_por_verificar |= not confirmada and not fila['rechazo__motivo_publico']
+        hay_reportes_por_verificar |= not confirmada and not fila['rechazo__motivo_publico'] and not fila['vinculo__id']
         historial.append({
-            'estado': ('Pago aplicado' if numero is not None else
+            'estado': ('Reporte asociado' if fila['vinculo__id'] else
+                       'Aplicado parcialmente' if fila['dinero_aplicado'] > 0 and fila['dinero_sin_destino'] > 0 else
+                       'Pago aplicado' if numero is not None else
                        'Aplicacion contabilizada' if fila['dinero_aplicado'] > 0 else
                        'Transferencia confirmada' if confirmada else
                        'Reporte no conciliado' if fila['rechazo__motivo_publico'] else

@@ -9,7 +9,8 @@ from .models_recaudos import EvidenciaInmutable
 
 
 class PoliticaLibroEducativo(EvidenciaInmutable):
-    institucion = models.ForeignKey('instituciones.Institucion', on_delete=models.PROTECT)
+    institucion = models.ForeignKey('instituciones.Institucion', on_delete=models.PROTECT, null=True, blank=True)
+    directa = models.BooleanField(default=False)
     version = models.CharField(max_length=80)
     reglas = models.JSONField()
     referencia_aprobacion = models.CharField(max_length=200)
@@ -22,7 +23,17 @@ class PoliticaLibroEducativo(EvidenciaInmutable):
     creada_en = models.DateTimeField(auto_now_add=True)
 
     class Meta(EvidenciaInmutable.Meta):
-        constraints = [models.UniqueConstraint(fields=['institucion', 'version'], name='libro_politica_version_unica')]
+        constraints = [
+            models.UniqueConstraint(fields=['institucion', 'version'], name='libro_politica_version_unica'),
+            models.UniqueConstraint(fields=['version'], condition=models.Q(institucion=None), name='libro_version_general'),
+            models.UniqueConstraint(fields=['vigente_desde'], condition=models.Q(institucion=None), name='libro_inicio_general'),
+            models.UniqueConstraint(fields=['institucion', 'vigente_desde'], condition=models.Q(directa=True),
+                                    name='libro_inicio_directa'),
+            models.CheckConstraint(condition=(
+                models.Q(directa=False, institucion__isnull=False) |
+                models.Q(directa=True, propuesta__isnull=True, es_sintetica__isnull=False, vigente_hasta=None)
+            ), name='libro_origen_politica'),
+        ]
 
     def clean(self):
         from .services.libro_pagos import validar_reglas
@@ -69,7 +80,7 @@ class MovimientoLibroEducativo(EvidenciaInmutable):
             raise ValidationError('El ingreso ya tiene una aplicacion integra; no se copia al libro nuevo.')
         if self.ingreso_id and (self.ingreso.reporte.fotografia_id != self.fotografia_id or self.fecha_bancaria != self.ingreso.fecha_efectiva):
             raise ValidationError('Ingreso, version contractual y fecha bancaria no coinciden.')
-        if self.politica_id and self.politica.institucion_id != self.fotografia.solicitud.institucion_id:
+        if self.politica_id and self.politica.institucion_id not in (None, self.fotografia.solicitud.institucion_id):
             raise ValidationError('La politica pertenece a otra institucion.')
         if self.compensa_id and (self.compensa.ingreso_id != self.ingreso_id or self.compensa.tipo == 'COMPENSATION'):
             raise ValidationError('La compensacion no corresponde al ingreso original.')

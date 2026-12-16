@@ -244,6 +244,23 @@ class LibroPagosTests(DatosLibro, TestCase):
             self.preview(ingreso)
         self.assertEqual(MovimientoLibroEducativo.objects.count(), 1)
 
+    def test_resumen_agrupado_conserva_el_cero_compensado_y_el_ingreso_pendiente(self):
+        primero = self.nuevo_ingreso()
+        segundo = self.nuevo_ingreso()
+        asiento = self.registrar(primero)
+        libro.compensar(**self.datos_compensacion(asiento))
+        entradas = ConciliacionRecaudoEducativo.objects.filter(pk__in=[primero.pk, segundo.pk])
+        filas = list(libro.historial_neto_por_ingreso(entradas))
+        self.assertEqual(len(filas), 2)
+        por_id = {fila['pk']: fila for fila in filas}
+        self.assertTrue(por_id[primero.pk]['registrado'])
+        self.assertFalse(por_id[segundo.pk]['registrado'])
+        for ingreso in libro.anotar_ingresos(entradas):
+            fila = por_id[ingreso.pk]
+            self.assertEqual((fila['capital_neto'], fila['interes_neto']),
+                             (ingreso.capital_neto, ingreso.interes_neto))
+            self.assertEqual(fila['capital_neto'] + fila['interes_neto'], 0)
+
     def test_compensacion_resta_neto_restaura_estado_y_conserva_original(self):
         ingreso = self.nuevo_ingreso()
         m = self.registrar(ingreso)
@@ -261,7 +278,7 @@ class LibroPagosTests(DatosLibro, TestCase):
     def test_compensacion_con_sucesores_o_permiso_insuficiente_bloqueada(self):
         m = self.registrar(self.nuevo_ingreso())
         self.registrar(self.nuevo_ingreso())
-        with self.assertRaisesMessage(ValidationError, 'ultimo'):
+        with self.assertRaisesMessage(ValidationError, 'último movimiento'):
             libro.compensar(**self.datos_compensacion(m))
         with self.assertRaises(PermissionDenied):
             libro.compensar(movimiento_id=m.pk, actor=self.pagador, clave=uuid4(), motivo='Motivo', secuencia_esperada=2)
@@ -377,6 +394,18 @@ class LibroPagosTests(DatosLibro, TestCase):
         self.assertEqual(detalle.context['resumen_libro']['capital'], m.capital)
         self.assertEqual(detalle.context['pendientes'][0].numero, 2)
         self.assertEqual(detalle.context['fotografia'].ingresos_abiertos, 0)
+
+    def test_filtro_por_cuota_posterior_de_proyeccion_conserva_la_primera(self):
+        m = self.registrar(self.nuevo_ingreso('400000'), 'PRINCIPAL')
+        plan = m.estado_despues['plan']
+        self.client.force_login(self.actor)
+        url = reverse('financiacion_educativa_web:operaciones:seguimiento-cartera')
+        ultimo = plan[-1]['fecha']
+        visto = self.client.get(url, dict(desde=ultimo, hasta=ultimo, planes='9999'))
+        self.assertEqual(visto.context['proyecciones'][0]['primera'], plan[0])
+        self.assertEqual(visto.context['pagina_planes'].paginator.count, 1)
+        fuera = self.client.get(url, dict(desde='2099-01-01'))
+        self.assertEqual(fuera.context['proyecciones'], [])
 
     def test_proyeccion_sustituye_cobro_original_y_total_no_muestra_otra_cuota(self):
         from financiacion_educativa.web.portal_estudiante import calendario_del_portal

@@ -11,6 +11,7 @@
     <div><dt>Inicio del plan</dt><dd>{{ fotografia.fecha_inicio_plan|date:"d/m/Y"|default:"No registrado" }}</dd></div><div><dt>Primer vencimiento</dt><dd>{{ fotografia.fecha_primer_vencimiento|date:"d/m/Y"|default:"No registrado" }}</dd></div>
     <div><dt>&Uacute;ltimo vencimiento</dt><dd>{{ fotografia.fecha_ultimo_vencimiento|date:"d/m/Y"|default:"No registrado" }}</dd></div><div><dt>Plazo</dt><dd>{{ fotografia.plazo_meses }} meses</dd></div>
 </dl></section>
+{% include 'financiacion_educativa/recaudos/_saldo_vigente.html' %}
 <section class="edu-dashboard-panel" aria-labelledby="capital-corte-titulo">
     <h2 id="capital-corte-titulo">Capital pendiente a fecha de corte</h2>
     <form method="get" class="edu-dashboard-filter-primary">

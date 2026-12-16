@@ -214,6 +214,8 @@ class ReporteRecaudoEducativo(EvidenciaInmutable):
 
     @property
     def estado_publico(self):
+        if hasattr(self, 'vinculo'):
+            return 'Reporte asociado a un ingreso existente'
         if hasattr(self, 'conciliacion'):
             if hasattr(self.conciliacion, 'aplicacion'):
                 return 'Pago aplicado a cuota'
@@ -249,6 +251,22 @@ class ConciliacionRecaudoEducativo(EvidenciaInmutable):
             models.UniqueConstraint(fields=['cuenta', 'referencia_verificada'], name='uniq_recaudo_movimiento_banco'),
             models.CheckConstraint(condition=models.Q(monto_recibido__gt=0), name='recaudo_monto_positivo'),
         ]
+
+
+class VinculoReporteIngreso(EvidenciaInmutable):
+    """Evidencia adicional. Nunca participa como ingreso en el libro."""
+    reporte = models.OneToOneField(ReporteRecaudoEducativo, on_delete=models.PROTECT, related_name='vinculo')
+    ingreso = models.ForeignKey(ConciliacionRecaudoEducativo, on_delete=models.PROTECT, related_name='vinculos')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    motivo = models.CharField(max_length=500)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        r, i = self.reporte, self.ingreso
+        if (r.origen != 'PAYER' or hasattr(r, 'rechazo') or hasattr(r, 'conciliacion')
+                or r.fotografia_id != i.reporte.fotografia_id or r.solicitud_id != i.reporte.solicitud_id
+                or r.receptor.cuenta_id != i.cuenta_id):
+            raise ValidationError('El reporte no corresponde al ingreso o ya se resolvió.')
 
 
 class RechazoReporteRecaudoEducativo(EvidenciaInmutable):
