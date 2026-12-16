@@ -78,7 +78,7 @@ INSERT INTO acl_fundetec VALUES
     ('financiacion_educativa_registroidempotenciasolicitud', 'SIU'),
     ('financiacion_educativa_reporterecaudoeducativo', 'SIL'),
     ('financiacion_educativa_resultadopublicosandboxsolicitud', 'SIU'),
-    ('financiacion_educativa_rolparticipantefinanciacion', 'SIU'),
+    ('financiacion_educativa_rolparticipantefinanciacion', 'SIUD'),
     ('financiacion_educativa_solicitudfinanciacioneducativa', 'SIU'),
     ('financiacion_educativa_validacioniadocumento', 'SIU'),
     ('financiacion_educativa_versionterminosfinanciacion', 'SIU'),
