@@ -58,7 +58,7 @@ def private_entries(root):
             yield path
 
 
-def create_backup():
+def create_backup(*, reader=None):
     os.umask(0o077)
     environment = os.environ['BACKUP_ENVIRONMENT']
     if environment not in ('staging', 'production'):
@@ -82,13 +82,17 @@ def create_backup():
         raise BackupError('Nombre de servicio PostgreSQL invalido.')
     pg = dict(PATH=os.environ['PATH'], PGSERVICE=service, PGSERVICEFILE=str(credentials/'pg_service.conf'),
               PGPASSFILE=str(credentials/'pgpass'), PGCONNECT_TIMEOUT='10')
+    if reader is not None:
+        pg = reader.connection()
     lock = state/'backup.lock'
     with lock.open('a') as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return package(state, root, units, pg, environment, credentials/'recipient.asc', recipient)
+        return package(state, root, units, pg, environment, credentials/'recipient.asc', recipient, reader=reader)
 
 
-def package(state, private, units, pg, environment, public_key, recipient):
+def package(state, private, units, pg, environment, public_key, recipient, *, reader=None):
+    if reader is not None:
+        reader.verify(pg)
     before = quiet_window(units)
     local, version = run(
         'psql', '-XAt', '-w', '-F', '|', '-c',
@@ -105,7 +109,10 @@ def package(state, private, units, pg, environment, public_key, recipient):
             TemporaryDirectory(prefix='.cifrado-', dir=state) as pending:
         work = Path(directory)
         dump = work/'database.dump'
-        run('pg_dump', '-w', '--format=custom', '--no-owner', '--no-acl', '--file', str(dump), env=pg)
+        if reader is None:
+            run('pg_dump', '-w', '--format=custom', '--no-owner', '--no-acl', '--file', str(dump), env=pg)
+        else:
+            reader.dump(pg, dump)
         run('pg_restore', '--exit-on-error', '--file=/dev/null', str(dump), env=pg)
         metadata = work/'metadata.json'
         metadata.write_text(json.dumps(dict(environment=environment, release=release,
@@ -144,6 +151,10 @@ def package(state, private, units, pg, environment, public_key, recipient):
         digest = sha256(encrypted)
         encrypted.with_name(encrypted.name+'.sha256').write_text(
             f'{digest}  {encrypted.name}\n', encoding='ascii')
+        if reader is not None:
+            reader.quiet(pg)
+            if before != quiet_window(units):
+                raise BackupError('La ventana cambió durante el cifrado.')
         publish.rename(state/name)
     return dict(bundle=name, sha256=digest, private_files=len(manifest)-2)
 
