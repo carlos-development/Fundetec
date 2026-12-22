@@ -55,6 +55,10 @@ def query(pg, sql):
     return run('psql', '-XAtw', '-v', 'ON_ERROR_STOP=1', '-c', sql, env=pg)
 
 
+def server(pg):
+    return query(pg, "SELECT inet_server_addr() IS NULL, current_setting('server_version_num')")
+
+
 def verify(pg):
     # Names are restricted to bare identifiers by connection().
     ok = query(pg, f"""

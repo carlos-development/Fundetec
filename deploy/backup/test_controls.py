@@ -83,13 +83,83 @@ class Controls(unittest.TestCase):
     def test_uncertain_transition_stays_closed(self):
         with TemporaryDirectory() as folder:
             state = Path(folder) / 'window.json'
-            window.save(state, {'hold': True})
+            window.save(state, {'hold': True, 'phase': 'drained'})
             with patch.object(window, 'system') as ctl, patch.object(
-                    window, 'prop', side_effect=['inactive', '0', '0']):
+                    window, 'idle', return_value=True):
                 with self.assertRaisesRegex(RuntimeError, 'pendiente'):
                     window.close_window('sample', state, False)
                 self.assertTrue(state.exists())
                 self.assertTrue(all(c.args[0] == 'stop' for c in ctl.call_args_list))
+
+    def test_guard_rejects_previous_calendar(self):
+        with patch.dict(os.environ, WINDOW_OLD_TIMER='previous.timer'), patch.object(
+                window, 'prop', return_value='active'):
+            with self.assertRaises(RuntimeError):
+                window.guards('isolated', [])
+
+    def test_block_unprotected_auxiliary(self):
+        with patch.dict(os.environ, WINDOW_OLD_TIMER='previous.timer', WINDOW_WEB='web.service'), \
+                patch.object(window, 'prop', side_effect=['inactive', '', 'disabled', 'manage.py']):
+            with self.assertRaisesRegex(RuntimeError, 'barrera'):
+                window.guards('isolated', ['worker.service'])
+
+    def test_reopen_rollback(self):
+        for failure in ('probe', 'web', 'health', 'worker', 'timer'):
+            with self.subTest(failure=failure), TemporaryDirectory() as folder:
+                self.failed_reopen(Path(folder), failure)
+
+    def failed_reopen(self, root, failure):
+        state = root / 'window.json'
+        before = {'web.service': 'active', 'worker.service': 'active',
+                  'clock.timer': 'active', 'clock.service': 'inactive'}
+        window.save(state, dict(before=before, web='web.service', sha='abc', phase='drained', hold=True))
+        started = []
+
+        def control(action, *args, **kwargs):
+            if action == 'start':
+                unit = args[0]
+                if not unit.endswith('probe.service'):
+                    started.append(unit)
+                if failure in unit:
+                    raise RuntimeError(failure)
+            if action == 'stop':
+                for unit in args:
+                    if unit in started:
+                        started.remove(unit)
+
+        with patch.dict(os.environ, WINDOW_WEB='web.service', WINDOW_SHA='abc',
+                        BACKUP_WRITER_UNITS=' '.join(before)), \
+                patch.object(window, 'release', return_value='abc'), \
+                patch.object(window, 'guards'), patch.object(window, 'barrier'), \
+                patch.object(window, 'idle', side_effect=lambda u: u not in started), \
+                patch.object(window, 'system', side_effect=control), \
+                patch.object(window, 'live', return_value='123'), \
+                patch.object(window, 'prop', return_value='gate.py'), \
+                patch.object(window, 'health', side_effect=RuntimeError('health')
+                             if failure == 'health' else None):
+            with self.assertRaisesRegex(RuntimeError, failure):
+                window.close_window('isolated', state, True)
+            self.assertTrue(state.exists())
+            self.assertEqual(started, [])
+
+    def test_multiple_links_rejected(self):
+        from fundetec_backup import private_entries
+        with TemporaryDirectory() as folder:
+            tree = Path(folder)
+            (tree / 'one').touch()
+            (tree / 'two').hardlink_to(tree / 'one')
+            with self.assertRaises(BackupError):
+                list(private_entries(tree))
+
+    def test_prior_is_distinct_and_no_reader_fallback(self):
+        units = render_units.render('sample', '/bin', '/app', '/config', 'copy', 'app',
+                                    '/bin/python3', 'vault', {})
+        prior = units['sample-prior.service']
+        capture_unit = units['sample-capture.service']
+        self.assertIn('prior.py', prior)
+        self.assertNotIn('pgpass', prior)
+        self.assertNotIn('prior.py', capture_unit)
+        self.assertIn('Requires=sample-acl.service', capture_unit)
 
 
 if __name__ == '__main__':

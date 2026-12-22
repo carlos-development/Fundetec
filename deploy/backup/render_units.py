@@ -15,7 +15,7 @@ def render(prefix, code, work, config, user, app_user, python, state, times):
     if user == 'root' or app_user == 'root' or user == app_user:
         raise ValueError('Las conexiones no se ejecutan como root')
     units = {}
-    for action in ('open', 'hold', 'resume', 'close', 'rescue', 'capture', 'probe', 'jobs'):
+    for action in ('open', 'hold', 'resume', 'close', 'rescue', 'capture', 'probe', 'jobs', 'prior', 'acl', 'undo'):
         name = f'{prefix}-{action}'
         unit = f"""[Service]
 Type=oneshot
@@ -29,7 +29,7 @@ ProtectSystem=strict
 ProtectHome=true
 """
         if action == 'capture':
-            unit = f'[Unit]\nConditionPathExists=/var/lib/{prefix}-control/window.json\n' + unit
+            unit = f'[Unit]\nRequires={prefix}-acl.service\nAfter={prefix}-acl.service\nConditionPathExists=/var/lib/{prefix}-control/window.json\n' + unit
             unit += f"""User={user}
 RestrictAddressFamilies=AF_UNIX
 EnvironmentFile={config}/backup.env
@@ -45,6 +45,25 @@ TimeoutStartSec=300
                 unit += f'ExecStartPre=/usr/bin/install -m 0600 %d/{file} %t/{name}/{file}\n'
             unit += (f'ExecStart=/usr/bin/env CREDENTIALS_DIRECTORY=%t/{name} '
                      f'/usr/bin/python3 -B {code}/capture.py\n')
+        elif action == 'prior':
+            unit += f"""EnvironmentFile={config}/backup.env
+EnvironmentFile={config}/prior.env
+Environment=WINDOW_PREFIX={prefix}
+StateDirectory={prefix}-before
+StateDirectoryMode=0700
+RestrictAddressFamilies=AF_UNIX
+LoadCredential=recipient.asc:{config}/recipient.asc
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 -B {code}/prior.py
+"""
+        elif action in ('acl', 'undo'):
+            unit += f"""EnvironmentFile={config}/backup.env
+Environment=WINDOW_PREFIX={prefix} WINDOW_WEB_UNIX={app_user} WINDOW_READER_UNIX={user}
+TimeoutStartSec=60
+ExecStart=/usr/bin/python3 -B {code}/private_acl.py {'sync' if action == 'acl' else 'undo'}
+"""
+            # Only this unit may change ACL metadata on the reviewed private tree.
+            unit = unit.replace('ProtectSystem=strict', 'ProtectSystem=full')
         elif action in ('probe', 'jobs'):
             unit += f"""User={app_user}
 EnvironmentFile={config}/application.env
@@ -54,7 +73,7 @@ ExecStart={python} -B {code}/probe.py {action}
 """
         else:
             unit += f"""StateDirectory={prefix}-control
-StateDirectoryMode=0700
+StateDirectoryMode=0711
 EnvironmentFile={config}/window.env
 Environment=WINDOW_PREFIX={prefix}
 ReadWritePaths=/run/lock

@@ -52,7 +52,10 @@ def private_entries(root):
     for folder, dirs, files in os.walk(root, onerror=unreadable):
         for name in sorted(dirs + files):
             path = Path(folder)/name
-            mode = path.lstat().st_mode
+            info = path.lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_nlink != 1:
+                raise BackupError('Archivo privado con enlaces múltiples.')
+            mode = info.st_mode
             if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
                 raise BackupError('La raiz privada contiene enlaces o entradas especiales.')
             yield path
@@ -94,11 +97,11 @@ def package(state, private, units, pg, environment, public_key, recipient, *, re
     if reader is not None:
         reader.verify(pg)
     before = quiet_window(units)
-    local, version = run(
+    local, version = (reader.server(pg) if reader is not None else run(
         'psql', '-XAt', '-w', '-F', '|', '-c',
         "SELECT inet_server_addr() IS NULL, current_setting('server_version_num')",
         env=pg,
-    ).split('|')
+    )).split('|')
     dump_version = run('pg_dump', '--version', env=pg)
     if local != 't' or int(version) // 10000 != int(re.search(r'\b(\d+)\.', dump_version).group(1)):
         raise BackupError('Se requiere socket local y pg_dump de la misma version mayor.')

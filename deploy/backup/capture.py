@@ -16,6 +16,7 @@ def main():
         reader.require(any(window.prop(prefix + '-' + action + '.service') == 'activating'
                            for action in ('open', 'hold')), 'Coordinador inactivo')
         window.timers(prefix)
+        window.barrier(prefix, local=True)
         reader.require(window.release() == os.environ['WINDOW_SHA'], 'Versión inesperada')
         result = fundetec_backup.create_backup(reader=reader)
     except Exception as error:
