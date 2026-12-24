@@ -52,13 +52,16 @@ def private_entries(root):
     for folder, dirs, files in os.walk(root, onerror=unreadable):
         for name in sorted(dirs + files):
             path = Path(folder)/name
-            mode = path.lstat().st_mode
+            info = path.lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_nlink != 1:
+                raise BackupError('Archivo privado con enlaces múltiples.')
+            mode = info.st_mode
             if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
                 raise BackupError('La raiz privada contiene enlaces o entradas especiales.')
             yield path
 
 
-def create_backup():
+def create_backup(*, reader=None):
     os.umask(0o077)
     environment = os.environ['BACKUP_ENVIRONMENT']
     if environment not in ('staging', 'production'):
@@ -82,19 +85,23 @@ def create_backup():
         raise BackupError('Nombre de servicio PostgreSQL invalido.')
     pg = dict(PATH=os.environ['PATH'], PGSERVICE=service, PGSERVICEFILE=str(credentials/'pg_service.conf'),
               PGPASSFILE=str(credentials/'pgpass'), PGCONNECT_TIMEOUT='10')
+    if reader is not None:
+        pg = reader.connection()
     lock = state/'backup.lock'
     with lock.open('a') as lock_file:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return package(state, root, units, pg, environment, credentials/'recipient.asc', recipient)
+        return package(state, root, units, pg, environment, credentials/'recipient.asc', recipient, reader=reader)
 
 
-def package(state, private, units, pg, environment, public_key, recipient):
+def package(state, private, units, pg, environment, public_key, recipient, *, reader=None):
+    if reader is not None:
+        reader.verify(pg)
     before = quiet_window(units)
-    local, version = run(
+    local, version = (reader.server(pg) if reader is not None else run(
         'psql', '-XAt', '-w', '-F', '|', '-c',
         "SELECT inet_server_addr() IS NULL, current_setting('server_version_num')",
         env=pg,
-    ).split('|')
+    )).split('|')
     dump_version = run('pg_dump', '--version', env=pg)
     if local != 't' or int(version) // 10000 != int(re.search(r'\b(\d+)\.', dump_version).group(1)):
         raise BackupError('Se requiere socket local y pg_dump de la misma version mayor.')
@@ -105,7 +112,10 @@ def package(state, private, units, pg, environment, public_key, recipient):
             TemporaryDirectory(prefix='.cifrado-', dir=state) as pending:
         work = Path(directory)
         dump = work/'database.dump'
-        run('pg_dump', '-w', '--format=custom', '--no-owner', '--no-acl', '--file', str(dump), env=pg)
+        if reader is None:
+            run('pg_dump', '-w', '--format=custom', '--no-owner', '--no-acl', '--file', str(dump), env=pg)
+        else:
+            reader.dump(pg, dump)
         run('pg_restore', '--exit-on-error', '--file=/dev/null', str(dump), env=pg)
         metadata = work/'metadata.json'
         metadata.write_text(json.dumps(dict(environment=environment, release=release,
@@ -144,6 +154,10 @@ def package(state, private, units, pg, environment, public_key, recipient):
         digest = sha256(encrypted)
         encrypted.with_name(encrypted.name+'.sha256').write_text(
             f'{digest}  {encrypted.name}\n', encoding='ascii')
+        if reader is not None:
+            reader.quiet(pg)
+            if before != quiet_window(units):
+                raise BackupError('La ventana cambió durante el cifrado.')
         publish.rename(state/name)
     return dict(bundle=name, sha256=digest, private_files=len(manifest)-2)
 
