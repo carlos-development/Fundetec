@@ -8,6 +8,25 @@ from urllib.parse import unquote, urlsplit
 from reader import SCHEMA_SQL, require
 
 
+def check_ledger(settings=None):
+    """Compare the root-owned profile to the application and Django switches."""
+    def flag(suffix):
+        value = os.getenv('FINANCIACION_EDUCATIVA_LIBRO_' + suffix, 'false').strip().lower()
+        require(value in ('1', 'true', 'on', 'yes', 'si', 'sí', '0', 'false', 'off', 'no'),
+                'Indicador de Libro inválido')
+        return value in ('1', 'true', 'on', 'yes', 'si', 'sí')
+
+    profile = os.getenv('WINDOW_LEDGER_MODE')
+    master, ordinary = flag('ENABLED'), flag('ORDINARIO')
+    # With ordinary routing pinned, switching only the master off is a safe pause.
+    require((profile == 'off' and not master and not ordinary)
+            or (profile == 'ordinary' and ordinary), 'Estado del Libro no autorizado')
+    if settings is not None:
+        require(settings.FINANCIACION_EDUCATIVA_LIBRO_ENABLED is master
+                and settings.FINANCIACION_EDUCATIVA_LIBRO_ORDINARIO is ordinary,
+                'Indicadores efectivos de Django incompatibles')
+
+
 def check(jobs=False):
     url = urlsplit(os.environ['DATABASE_URL'])
     user = unquote(url.username)
@@ -16,11 +35,9 @@ def check(jobs=False):
             and url.hostname in ('127.0.0.1', '::1', 'localhost')
             and user == os.environ['WINDOW_LOGIN'] and db == os.environ['WINDOW_DATABASE']
             and (url.port or 5432) == int(os.environ['WINDOW_PORT']), 'Destino inesperado')
-    require(os.getenv('FINANCIACION_EDUCATIVA_LIBRO_ENABLED', 'false').lower()
-            in ('false', 'off', '0', 'no'), 'Libro activo')
+    check_ledger()
     sql = f"""
         SELECT session_user=current_user AND current_setting('transaction_read_only')='on'
-          AND NOT EXISTS (SELECT FROM financiacion_educativa_controlpilotolibro WHERE activo)
           AND {SCHEMA_SQL}
           AND (SELECT NOT rolsuper FROM pg_roles WHERE rolname=current_user)
     """

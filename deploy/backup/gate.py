@@ -21,7 +21,7 @@ def connection_check():
     from django.db import connection
     from django.conf import settings
 
-    require(not settings.FINANCIACION_EDUCATIVA_LIBRO_ENABLED, 'Libro activo')
+    probe.check_ledger(settings)
     try:
         with connection.cursor() as cursor:
             cursor.execute("""

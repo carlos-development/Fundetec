@@ -16,6 +16,30 @@ from render_hba import render
 
 
 class Controls(unittest.TestCase):
+    def test_expected_ledger_mode(self):
+        from types import SimpleNamespace
+        for mode in ('off', 'ordinary', '', 'unknown'):
+            for master in (True, False):
+                for ordinary in (True, False):
+                    env = dict(WINDOW_LEDGER_MODE=mode,
+                               FINANCIACION_EDUCATIVA_LIBRO_ENABLED=str(master),
+                               FINANCIACION_EDUCATIVA_LIBRO_ORDINARIO=str(ordinary))
+                    with self.subTest(**env), patch.dict(os.environ, env, clear=True):
+                        permitted = (mode, master, ordinary) in {
+                            ('off', False, False), ('ordinary', True, True), ('ordinary', False, True)}
+                        if not permitted:
+                            with self.assertRaises(BackupError):
+                                probe.check_ledger()
+                            continue
+                        probe.check_ledger(SimpleNamespace(**{
+                            k: v == 'True' for k, v in env.items()}))
+                        for name in list(env)[1:]:
+                            with patch.dict(os.environ, {name: 'invalid'}), self.assertRaises(BackupError):
+                                probe.check_ledger()
+                            with self.assertRaises(BackupError):
+                                probe.check_ledger(SimpleNamespace(**{
+                                    k: (v == 'True') != (k == name) for k, v in env.items()}))
+
     def test_closed_by_default(self):
         hba = render('ledger', 'own', 'ddl', 'app', 'dump').splitlines()[1:-1]
         self.assertEqual(hba[:3], [

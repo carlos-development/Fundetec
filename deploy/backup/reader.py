@@ -68,6 +68,9 @@ SCHEMA_SQL = """(
     FROM public.django_migrations
     WHERE app = 'financiacion_educativa' AND name >= '0041'
 ) AND (
+    SELECT count(*) = 1 AND bool_and(id = 1 AND NOT activo AND ingreso_designado_id IS NULL)
+    FROM public.financiacion_educativa_controlpilotolibro
+) AND (
     SELECT count(*) = 131
     FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
 ) AND (
