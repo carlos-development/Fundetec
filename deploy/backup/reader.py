@@ -61,15 +61,20 @@ def server(pg):
 
 # Release financiero. Nunca aceptar un estado intermedio de la migración.
 SCHEMA_SQL = """(
-    SELECT count(*) = 4 AND count(*) FILTER (WHERE name IN (
+    SELECT count(*) = 5 AND count(*) FILTER (WHERE name IN (
         '0041_unificar_recaudos_correos', '0042_consolidar_recaudos',
-        '0043_limite_ingreso', '0044_integridad_recaudos'
-    )) = 4
+        '0043_limite_ingreso', '0044_integridad_recaudos',
+        '0045_convenio_indefinido'
+    )) = 5
     FROM public.django_migrations
     WHERE app = 'financiacion_educativa' AND name >= '0041'
 ) AND (
     SELECT count(*) = 1 AND bool_and(id = 1 AND NOT activo AND ingreso_designado_id IS NULL)
     FROM public.financiacion_educativa_controlpilotolibro
+) AND (
+    SELECT NOT attnotnull FROM pg_attribute
+    WHERE attrelid = 'public.financiacion_educativa_conveniorepartointereseducativo'::regclass
+      AND attname = 'vigente_hasta' AND NOT attisdropped
 ) AND (
     SELECT count(*) = 131
     FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'

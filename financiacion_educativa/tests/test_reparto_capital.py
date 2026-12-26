@@ -8,6 +8,7 @@ from django.urls import reverse
 from financiacion_educativa.dashboards.operaciones.reparto_intereses import Distribucion
 from financiacion_educativa.models_reparto_intereses import ConvenioRepartoInteresEducativo
 from financiacion_educativa.services import libro_pagos
+from financiacion_educativa.tests.test_consolidacion_recaudos import DIA1, DIA2, QA, Escenario
 from financiacion_educativa.tests.test_libro_pagos import DatosLibro
 from financiacion_educativa.tests.test_recaudos_breb import AISLAMIENTO
 from financiacion_educativa.tests.test_tablero_recaudos import DatosTableroRecaudos
@@ -110,3 +111,32 @@ class CapitalParcialTests(DatosLibro, TestCase):
         libro_pagos.compensar(**compensar)
         libro_pagos.compensar(**compensar)
         comprobar(0, 0)
+
+
+@override_settings(**QA)
+class RepartoIndefinidoTests(Escenario, TestCase):
+    def test_dos_ingresos_de_una_cuota_y_consulta_posterior(self):
+        from unittest.mock import patch
+
+        with patch('django.utils.timezone.localdate', return_value=date(2026, 10, 29)):
+            caso, foto, _, _ = self.contrato('QA-REPARTO', plazo_meses=6, valor_plan=Decimal('1200000'))
+        segundo, _ = self.registrar(solicitud_id=caso.pk, monto='200000', fecha=DIA2)
+        primero, _ = self.registrar(solicitud_id=caso.pk, monto='36607', fecha=DIA1,
+                                   clave=uuid4(), referencia='QA-REP-1', evidencia_id=self.evidencia().pk)
+        self.abonar(primero)
+        self.abonar(segundo)
+        self.client.force_login(self.actor)
+        tablero = reverse('financiacion_educativa_web:operaciones:tablero-recaudos')
+        detalle = reverse('financiacion_educativa_web:operaciones:seguimiento-detalle', args=[caso.pk])
+        filtros = {'desde': DIA1, 'hasta': DIA2, 'institucion': self.institucion.pk}
+        self.assertIsNone(self.client.get(tablero, filtros).context['distribucion_periodo'])
+        ConvenioRepartoInteresEducativo.objects.create(
+            institucion=self.institucion, version='QA-ABIERTA', vigente_desde=DIA1, porcentaje_aprobado=80,
+            recuperar_valor_programa=True, aprobado_por=self.actor, referencia_aprobacion='Administración directa')
+        esperado = Distribucion(222894, 0, Decimal('2742.60'), Decimal('10970.40'))
+        self.assertEqual(self.client.get(tablero, filtros).context['distribucion_periodo'], esperado)
+        self.assertEqual(self.client.get(detalle, {'cuota': 1}).context['total_reparto'], esperado)
+        parcial = self.client.get(tablero, {**filtros, 'desde': DIA2}).context
+        self.assertEqual(parcial['distribucion_periodo'], Distribucion(200000, 0))
+        self.assertEqual(parcial['recuperado_programas'], 222894)
+        self.assertEqual(parcial['pendiente_programas'], foto.valor_financiado - 222894)

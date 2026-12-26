@@ -217,6 +217,30 @@ class TableroRecaudosTests(DatosTableroRecaudos, TestCase):
         with self.assertRaises(ValidationError):
             convenio.save()
 
+    def test_vigencia_abierta_y_limites_inclusivos(self):
+        self.crear_convenio(vigente_desde=date(2026, 10, 1), vigente_hasta=None)
+        self.crear_convenio(version='ANTES')
+        self.crear_convenio(institucion=self.otra, vigente_hasta=None)
+        for inicio, fin in ((date(2026, 8, 1), None), (date(2026, 10, 1), None),
+                            (date(2031, 1, 1), date(2031, 1, 5)),
+                            (date(2026, 8, 1), date(2026, 9, 1))):
+            with self.subTest(inicio=inicio, fin=fin), self.assertRaisesMessage(ValidationError, 'se solapa'):
+                self.crear_convenio(version='SUPERPUESTO', vigente_desde=inicio, vigente_hasta=fin)
+
+    def test_alta_indefinida_directa_sin_documento(self):
+        self.client.force_login(self.actor)
+        url = reverse('admin:financiacion_educativa_conveniorepartointereseducativo_add')
+        self.assertNotContains(self.client.get(url), 'name="referencia_aprobacion"')
+        datos = {'institucion': self.institucion.pk, 'version': 'QA-ABIERTA',
+                 'vigente_desde': '2026-09-01', 'porcentaje_aprobado': '80',
+                 'recuperar_valor_programa': 'on'}
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        convenio = ConvenioRepartoInteresEducativo.objects.get()
+        self.assertIsNone(convenio.vigente_hasta)
+        self.assertEqual(convenio.aprobado_por, self.actor)
+        self.assertEqual(convenio.referencia_aprobacion, 'Administración directa')
+        self.assertTrue(convenio.recuperar_valor_programa)
+
     def test_alta_en_admin_requiere_permiso_dedicado_y_registra_aprobador(self):
         usuario = get_user_model().objects.create_user('finanzas-sintetico', is_staff=True)
         self.client.force_login(usuario)

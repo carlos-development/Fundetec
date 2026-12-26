@@ -51,10 +51,13 @@ class ConvenioRepartoForm(forms.ModelForm):
     class Meta:
         model = ConvenioRepartoInteresEducativo
         fields = ('institucion', 'version', 'vigente_desde', 'vigente_hasta',
-                  'porcentaje_aprobado', 'recuperar_valor_programa', 'referencia_aprobacion')
+                  'porcentaje_aprobado', 'recuperar_valor_programa')
+        help_texts = {'vigente_hasta': 'Deja esta fecha vacía para un convenio sin vencimiento.'}
 
     def clean(self):
         datos = super().clean()
+        if self.instance._state.adding:
+            self.instance.referencia_aprobacion = 'Administración directa'
         institucion = datos.get('institucion')
         if institucion is not None:
             # El POST del admin ya es atómico. Valida el solape después de adquirir el bloqueo.

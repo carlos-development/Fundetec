@@ -13,7 +13,7 @@ class ConvenioRepartoInteresEducativo(EvidenciaInmutable):
     institucion = models.ForeignKey(Institucion, on_delete=models.PROTECT)
     version = models.CharField(max_length=80)
     vigente_desde = models.DateField()
-    vigente_hasta = models.DateField()
+    vigente_hasta = models.DateField(null=True, blank=True)
     porcentaje_aprobado = models.DecimalField(max_digits=7, decimal_places=4)
     recuperar_valor_programa = models.BooleanField(
         default=False, verbose_name='Recuperar el valor original del programa con el capital aplicado',
@@ -44,10 +44,13 @@ class ConvenioRepartoInteresEducativo(EvidenciaInmutable):
         self.referencia_aprobacion = (self.referencia_aprobacion or '').strip()
         if not self.version or not self.referencia_aprobacion:
             raise ValidationError('Se requieren la versión y la referencia de aprobación del convenio.')
-        if self.institucion_id and self.vigente_desde and self.vigente_hasta and type(self).objects.filter(
-            institucion_id=self.institucion_id, vigente_desde__lte=self.vigente_hasta,
-            vigente_hasta__gte=self.vigente_desde,
-        ).exclude(pk=self.pk).exists():
+        if not self.institucion_id or not self.vigente_desde:
+            return
+        otros = type(self).objects.filter(institucion_id=self.institucion_id).exclude(pk=self.pk)
+        if self.vigente_hasta:
+            otros = otros.filter(vigente_desde__lte=self.vigente_hasta)
+        if otros.filter(models.Q(vigente_hasta__isnull=True) |
+                        models.Q(vigente_hasta__gte=self.vigente_desde)).exists():
             raise ValidationError('La institución ya tiene un convenio de reparto que se solapa con la vigencia.')
 
     def save(self, *args, **kwargs):

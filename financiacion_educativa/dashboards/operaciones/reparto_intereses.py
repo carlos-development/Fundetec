@@ -17,7 +17,7 @@ def cargar_convenios(datos):
     if datos.get('hasta'):
         consulta = consulta.filter(vigente_desde__lte=datos['hasta'])
     if datos.get('desde'):
-        consulta = consulta.filter(vigente_hasta__gte=datos['desde'])
+        consulta = consulta.filter(Q(vigente_hasta__isnull=True) | Q(vigente_hasta__gte=datos['desde']))
     if datos.get('institucion'):
         consulta = consulta.filter(institucion_id=datos['institucion'])
     por_institucion = defaultdict(list)
@@ -28,7 +28,7 @@ def cargar_convenios(datos):
 
 def _convenio_aplicable(convenios, institucion_id, fecha):
     vigentes = [convenio for convenio in convenios.get(institucion_id, ())
-                if convenio.vigente_desde <= fecha <= convenio.vigente_hasta]
+                if convenio.vigente_desde <= fecha and (convenio.vigente_hasta is None or fecha <= convenio.vigente_hasta)]
     return vigentes[0] if len(vigentes) == 1 else None
 
 
