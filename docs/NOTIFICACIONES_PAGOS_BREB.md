@@ -1,6 +1,6 @@
 # Notificaciones de pagos BRE-B
 
-Base: `origin/main` en `7993980`, merge del PR #7, desplegado segun Carlos.
+Las notificaciones de Libro 2B comparten el outbox de pagos ordinarios.
 Este bloque no cambia reglas financieras, contratos, cuotas, permisos, API,
 recordatorios de vencimiento, mora, plan PDF o reparto 80/20.
 
@@ -14,18 +14,52 @@ recordatorios de vencimiento, mora, plan PDF o reparto 80/20.
 
 El ingreso de Operaciones no crea un aviso de reporte del estudiante. La
 aplicacion reutiliza el ingreso ya existente, sin otra conciliacion/reporte.
-Cada intencion enlaza el reporte mediante FK protegida y usa la clave unica
+Cada intención ordinaria enlaza el reporte mediante FK protegida y usa la clave unica
 `breb:<evento>:<reporte_uuid>`, el evento logico y Message-ID del outbox actual.
 La intencion se crea dentro de la misma transaccion que el registro,
 conciliacion o aplicacion. Un rollback elimina ambos. Los caminos de replay
 devuelven el registro existente antes de crear notificaciones; tampoco
 reconstruyen avisos historicos ausentes.
 
-Los mensajes incluyen referencia externa de la solicitud e importe; el ultimo
+Los mensajes ordinarios incluyen referencia externa de la solicitud e importe; el ultimo
 incluye numero de cuota. No incluyen comprobantes, evidencia, referencias
 bancarias internas, identidad del operador, enlaces privados o adjuntos. No
 declaran saldo actualizado, deuda cancelada o paz y salvo. Los HTML y TXT
 reutilizan la base y el componente de informacion educativos existentes.
+
+## Libro 2B
+
+El mismo código `BREB_PAYMENT_APPLIED` cubre cada asiento efectivo, incluida
+la compensación. La clave única `breb:libro:<uuid_movimiento>` identifica
+la aplicación inmutable. La consulta exige que el movimiento pertenezca
+al ingreso del reporte y a la solicitud. El contexto persistido sigue vacío.
+El envío comprueba el destinatario de nuevo. No se requiere migración.
+
+| Movimiento | Correo |
+| --- | --- |
+| Parcial que deja saldo | Abono parcial aplicado |
+| Un tramo cubre lo que faltaba | Cuota cubierta |
+| Varias cuotas | Estado por cuota al registrar el movimiento |
+| Extraordinario | Abono a capital y próxima cuota del plan vigente |
+| Sin cuotas pendientes al aplicar | Liquidación completa, sin certificar paz y salvo |
+| Compensación | Corrección con el valor revertido, sin afirmar devolución bancaria |
+
+Se muestran capital e intereses del asiento y fecha bancaria. El disponible
+del ingreso y la próxima cuota se consultan al enviar. Solo se enlaza
+la ruta HTTPS autenticada de Mis pagos. No se exponen componentes comerciales.
+Una compensación sustituye la aplicación pendiente de envío y conserva los
+mensajes enviados. Un reporte asociado después de la conciliación pierde
+vigencia. La asociación no crea una segunda notificación del mismo ingreso.
+
+Para diagnosticar una intención histórica ausente, consultar un único UUID
+con `python manage.py recuperar_aviso_libro --movimiento UUID`. Solo después
+de verificar al titular por el flujo de cuenta y contar con autorización de
+entrega se puede añadir `--encolar`. El worker normal puede despacharla
+inmediatamente. El comando nunca procesa la cola ni modifica pagos. Una
+intención existente, incluso si falló o su resultado es ambiguo, no se
+reemplaza. Usar el mecanismo de recuperación del outbox por UUID del aviso
+y revisar la traza del proveedor antes de resolver un estado ambiguo.
+No recuperar confirmaciones bancarias de ingresos aplicados.
 
 ## Destinatarios verificados
 
@@ -64,9 +98,9 @@ antes de SMTP y se conserva incluso si el resultado SMTP es ambiguo.
 
 El worker reutiliza skip_locked, leases, backoff y clasificacion SMTP del
 outbox. Ademas comprueba el lease vigente antes de enviar un pago. El envio
-toma primero el lock de la fila base del reporte y despues el de su outbox;
-conserva ambos hasta completar el intento SMTP, limitado por EMAIL_TIMEOUT.
-La conciliacion/aplicacion usan ese mismo reporte como serializador. No hay
+bloquea la solicitud, el reporte y la intención, en ese orden.
+Conserva los bloqueos durante el intento SMTP limitado por EMAIL_TIMEOUT.
+La aplicación y la compensación se serializan por solicitud. No hay
 locks sobre joins nullable ni sleeps para resolver carreras.
 
 La prueba PostgreSQL de registro directo contra conciliacion detecto un

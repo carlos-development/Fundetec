@@ -16,6 +16,7 @@ from financiacion_educativa.dashboards.operaciones.cartera import obligaciones_a
 from financiacion_educativa.models import SolicitudFinanciacionEducativa
 from financiacion_educativa.models_libro import LineaLibroEducativo, MovimientoLibroEducativo
 from financiacion_educativa.models_recaudos import AplicacionCuotaEducativa, ArchivoRecaudoEducativo, ConciliacionRecaudoEducativo
+from .notificaciones_pagos import registrar_aviso_movimiento
 from .aplicacion_cuotas import exigir_operador
 from .motor_financiero import calcular_interes_causado_diario_30, generar_plan_reduccion_plazo, sumar_meses
 from .recaudos import PERMISO_CONSULTAR, exigir_permiso, habilitados, leer_soporte_seguro, monto_cop
@@ -534,6 +535,7 @@ def contabilizar(*, ingreso_id, actor, token, clave, motivo, confirmar=False):
     for linea in resultado['lineas']:
         LineaLibroEducativo.objects.create(movimiento=movimiento, cuota_id=linea['cuota'],
             concepto=linea['concepto'], importe=linea['importe'], referencia_periodo=linea['periodo'])
+    registrar_aviso_movimiento(movimiento)
     return movimiento
 
 
@@ -599,4 +601,5 @@ def compensar(*, movimiento_id, actor, clave, motivo, secuencia_esperada, token=
     for linea in original.lineas.all():
         LineaLibroEducativo.objects.create(movimiento=movimiento, cuota=linea.cuota, concepto=linea.concepto,
             importe=linea.importe, referencia_periodo=linea.referencia_periodo)
+    registrar_aviso_movimiento(movimiento)
     return movimiento

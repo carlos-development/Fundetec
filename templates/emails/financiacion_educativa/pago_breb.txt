@@ -8,6 +8,11 @@ Referencia de la solicitud: {{ referencia }}
 {% if cuota %}Cuota: {{ cuota }}
 {% endif %}{{ etiqueta }}: {{ importe }}
 
-{{ nota }}
+{% if grupos %}{% for titulo_grupo, campos in grupos %}{{ titulo_grupo }}
+{% for campo, valor in campos %}{{ campo }}: {{ valor }}
+{% endfor %}
+{% endfor %}Consultar mis pagos: {{ portal_url }}
+
+{% endif %}{{ nota }}
 
 No respondas con documentos, contrasenas ni informacion sensible.

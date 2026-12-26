@@ -96,7 +96,12 @@ class ConsolidacionTests(Escenario, TestCase):
         self.assertEqual((tot['aplicados'], tot['pendientes'], tot['cantidad_confirmados']), (236607, 0, 2))
         self.assertEqual(list(ingresos.order_by('pk').values()), originales)
         self.assertEqual(list(foto.cuotas.order_by('numero').values()), antes)
-        self.assertEqual(OutboxCorreoEducativo.objects.count(), avisos)
+        self.assertEqual(OutboxCorreoEducativo.objects.count(), avisos + 2)
+        nuevos = OutboxCorreoEducativo.objects.filter(solicitud=solicitud, codigo_mensaje='BREB_PAYMENT_APPLIED')
+        self.assertCountEqual(nuevos.values_list('clave_idempotencia', 'reporte_recaudo_id', 'intentos'), [
+            (f'breb:libro:{a.pk}', primero.reporte_id, 0),
+            (f'breb:libro:{b.pk}', segundo.reporte_id, 0),
+        ])
         self.client.force_login(self.actor)
         resp = self.client.get(reverse('financiacion_educativa_web:operaciones:seguimiento-detalle', args=[solicitud.pk]))
         self.assertEqual(resp.status_code, 200)

@@ -9,5 +9,18 @@
     {% if cuota %}{% include "emails/financiacion_educativa/_information_field.html" with label="Cuota" value=cuota %}{% endif %}
     {% include "emails/financiacion_educativa/_information_field.html" with label=etiqueta value=importe is_last=True %}
   </table>
+  {% if grupos %}
+    {% for grupo in grupos %}
+      <h2 style="margin:0 0 10px;font-size:17px;color:#0B2E59">{{ grupo.0 }}</h2>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:20px;border-collapse:collapse">
+        {% for campo, valor in grupo.1 %}
+          <tr><td style="padding:10px 12px;color:#344C68;background:#F5F8FC;font-size:14px;border-bottom:1px solid #DDE7F2">
+            {{ campo }}<br><strong style="color:#0B2E59">{{ valor }}</strong>
+          </td></tr>
+        {% endfor %}
+      </table>
+    {% endfor %}
+    <p style="margin:0 0 22px"><a href="{{ portal_url }}" style="display:inline-block;padding:14px 18px;background:#0B2E59;color:#FFFFFF;border-radius:6px;font-weight:bold">Consultar mis pagos</a></p>
+  {% endif %}
   <p style="margin:0;font-size:14px;line-height:22px;color:#5B6B82;">{{ nota }}</p>
 {% endblock %}

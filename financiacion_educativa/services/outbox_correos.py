@@ -259,8 +259,8 @@ def crear_intencion_correo(
 
 def _asunto_original(outbox):
     if outbox.codigo_mensaje in CODIGOS_PAGO:
-        from financiacion_educativa.services.correos_pagos import PRESENTACIONES_PAGO
-        return PRESENTACIONES_PAGO[outbox.codigo_mensaje]['titulo'] + ' | Aprobado'
+        from financiacion_educativa.services.correos_pagos import presentacion_pago
+        return presentacion_pago(outbox)['titulo'] + ' | Aprobado'
     from financiacion_educativa.services.mensajes_correccion import TITULO_CORRECCION
     if outbox.codigo_mensaje == CodigoMensajeCorreoEducativo.INVITATION:
         from financiacion_educativa.services.entrega_invitaciones import (
@@ -1054,10 +1054,17 @@ def reintentar_fallidos(*, dry_run=False, solicitud_id=None, outbox_id=None):
         queryset = queryset.filter(pk=outbox_id)
     registros = []
     for registro in queryset:
-        if registro.codigo_mensaje in CODIGOS_PAGO and not registro.destinatarios:
-            from financiacion_educativa.services.notificaciones_pagos import destinatario_verificado
+        if registro.codigo_mensaje in CODIGOS_PAGO:
+            from .notificaciones_pagos import AvisoPagoSustituido, destinatario_verificado, validar_vigencia
+            # Never revive earlier bank confirmations or compensated postings.
+            ingreso = getattr(registro.reporte_recaudo, 'conciliacion', None)
+            if ingreso and ingreso.movimientos_libro.exists():
+                try:
+                    validar_vigencia(registro, registro.reporte_recaudo)
+                except (AvisoPagoSustituido, ValidationError):
+                    continue
             correo = destinatario_verificado(registro.solicitud)
-            if not correo:
+            if not correo or (registro.destinatarios and registro.destinatarios != [correo]):
                 continue
             # Persist the verified snapshot before SMTP, including ambiguous outcomes.
             registro.destinatarios = [correo]
