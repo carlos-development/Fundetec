@@ -28,6 +28,14 @@ BEGIN
     CASE (SELECT max(left(name,4)) FROM public.django_migrations WHERE app='financiacion_educativa')
         WHEN '0041' THEN expected:=130; routines:=0; triggers:=0;
         WHEN '0044' THEN expected:=131; routines:=5; triggers:=18;
+        WHEN '0045' THEN
+            IF NOT EXISTS (SELECT FROM public.django_migrations WHERE app='financiacion_educativa'
+                           AND name='0045_convenio_indefinido')
+               OR NOT EXISTS (SELECT FROM pg_attribute
+                              WHERE attrelid='public.financiacion_educativa_conveniorepartointereseducativo'::regclass
+                              AND attname='vigente_hasta' AND NOT attnotnull AND NOT attisdropped)
+            THEN RAISE EXCEPTION 'Convenio indefinido sin validar'; END IF;
+            expected:=131; routines:=5; triggers:=18;
         ELSE RAISE EXCEPTION 'Etapa sin validar';
     END CASE;
     IF (SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r')<>expected
