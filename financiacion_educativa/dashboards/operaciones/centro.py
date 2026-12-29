@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
+from django.views.decorators.vary import vary_on_headers
 
 from financiacion_educativa.models_recaudos import IntentoEscaneoRecaudo
 from financiacion_educativa.models_libro import MovimientoLibroEducativo
@@ -21,10 +22,11 @@ from financiacion_educativa.services import aplicacion_cuotas, gobernanza_libro,
 from financiacion_educativa.web.forms_recaudos import FiltrosTableroRecaudosForm
 from financiacion_educativa.web.recaudos import _contexto, _habilitado, _reportes
 from .cartera import obligaciones_autorizadas
+from .navegacion_financiera import navegacion
 from .permissions import requiere_permisos_operativos
 from .reparto_intereses import Recuperacion, _convenio_aplicable, cargar_convenios, tiene_aplicacion_registrada
 from .reporte_recaudos import (
-    cohorte_bancaria, construir_tablero, detallar_cuotas_aplicadas, instantanea_reparto,
+    cohorte_bancaria, construir_tablero, detallar_cuotas_aplicadas, historial_aplicado, instantanea_reparto,
 )
 
 SECCIONES = {
@@ -140,15 +142,20 @@ def _programas(datos, numero):
         foto.convenio = _convenio_aplicable(convenios, foto.solicitud.institucion_id, hoy)
         if not foto.convenio or not foto.convenio.recuperar_valor_programa:
             continue
-        try:
-            foto.pendiente = Decimal(libro_pagos.estado_libro(foto)['capital'])
-        except ValidationError:
-            foto.revisar = True
-            continue
-        recuperacion = Recuperacion(foto.valor_financiado, Decimal(0))
-        foto.recuperado = recuperacion.recuperado(foto.capital_financiado - foto.pendiente)
-        foto.faltante = recuperacion.programa - foto.recuperado
+        _saldo_actual(foto)
     return pagina
+
+
+def _saldo_actual(foto):
+    try:
+        foto.pendiente = Decimal(libro_pagos.estado_libro(foto)['capital'])
+    except ValidationError:
+        foto.revisar = True
+        return
+    recuperacion = Recuperacion(foto.valor_financiado, Decimal(0))
+    foto.recuperado = recuperacion.recuperado(foto.capital_financiado - foto.pendiente)
+    foto.faltante = recuperacion.programa - foto.recuperado
+
 
 
 def _desglosar(reportes, consulta, tablero, convenios):
@@ -163,7 +170,22 @@ def _desglosar(reportes, consulta, tablero, convenios):
             r.ingreso = ingresos[r.conciliacion.pk]
 
 
+def _respuesta(request, plantilla, ctx, fragmento, status=200):
+    if fragmento:
+        ctx['fragmento'] = fragmento
+        ctx['cf'] = navegacion(request)
+        if fragmento == 'panel':
+            plantilla = 'financiacion_educativa/centro/panel.html'
+        else:
+            ctx['base_centro'] = 'financiacion_educativa/centro/fragmento.html'
+    respuesta = render(request, plantilla, ctx, status=status)
+    if fragmento:
+        respuesta['X-Centro'] = fragmento
+    return respuesta
+
+
 @never_cache
+@vary_on_headers('X-Centro')
 @requiere_permisos_operativos(recaudos.PERMISO_CONSULTAR)
 @require_GET
 @instantanea_reparto()
@@ -182,8 +204,16 @@ def centro_view(request):
                     vista=vista, secciones=SECCIONES, titulo=SECCIONES[vista][2],
                     descripcion=SECCIONES[vista][3], local=settings.DEPLOYMENT_ENVIRONMENT == 'test')
     plantilla = 'financiacion_educativa/centro/index.html'
+    fragmento = request.headers.get('X-Centro', '')
+    if fragmento not in ('', 'panel', 'contenido') or (fragmento and params.get('csv')):
+        raise Http404
+    panel = bool(params.get('detalle') or params.get('registrar'))
+    if fragmento and (fragmento == 'panel') != panel:
+        raise Http404
     if not form.is_valid():
-        return render(request, plantilla, ctx, status=400)
+        if fragmento == 'panel':
+            return HttpResponse(status=400)
+        return _respuesta(request, plantilla, ctx, fragmento, status=400)
     datos = form.cleaned_data
     consulta = cohorte_bancaria(datos)
     convenios = cargar_convenios(datos)
@@ -195,12 +225,6 @@ def centro_view(request):
         tab = 'banco' if vista == 'tesoreria' else 'aplicados'
     q = params.get('q', '').strip()[:100]
     caps = ctx['capacidades_operativas']
-    filas = _buscar(reportes.filter(FILTROS[tab][1]), q, caps['solicitudes'])
-    if params.get('csv'):
-        return _csv(filas)
-    pagina = Paginator(filas, 5 if vista == 'resumen' else 15).get_page(params.get('page'))
-    for r in pagina:
-        r.etiqueta, r.color = _estado(r)
     detalle = None
     if params.get('detalle'):
         try:
@@ -208,16 +232,50 @@ def centro_view(request):
         except ValueError:
             raise Http404
         detalle = get_object_or_404(reportes, pk=pk)
-    desglosar = list(pagina) if vista == 'reparto' else []
+    ctx.update(detalle=detalle, q=q, tab=tab, datos=datos,
+               aplicar=request.user.has_perm(aplicacion_cuotas.PERMISO_APLICAR) and gobernanza_libro.operacion_ordinaria())
     if detalle:
         detalle.etiqueta, detalle.color = _estado(detalle)
-        desglosar.append(detalle)
-    visibles = {r.conciliacion.pk for r in desglosar if hasattr(r, 'conciliacion')}
-    tablero = construir_tablero(consulta, datos, convenios, visibles=visibles)
-    if visibles:
-        _desglosar(desglosar, consulta, tablero, convenios)
+    elif fragmento == 'panel' and not caps['registrar_pagos']:
+        return HttpResponse(status=403)
+    if not detalle and params.get('registrar') and caps['registrar_pagos']:
+        registros = obligaciones_autorizadas()
+        if datos['institucion']:
+            registros = registros.filter(solicitud__institucion_id=datos['institucion'])
+        texto = params.get('buscar', '').strip()[:100]
+        registros = _buscar(registros, texto, caps['solicitudes'], registro=True)
+        ctx.update(registrar=True, buscar=texto, contratos=Paginator(
+            registros.order_by('-autorizada_en', 'pk'), 10).get_page(params.get('p')))
+    if fragmento == 'panel':
+        # Acumular solo el contrato de este ingreso, incluyendo el capital anterior al período.
+        if hasattr(detalle, 'conciliacion'):
+            pk = detalle.conciliacion.pk
+            historial = historial_aplicado(consulta.filter(pk=pk), datos)
+            fila = next(f for f in historial if f['pk'] == pk)
+            _desglosar([detalle], consulta, {'recuperaciones': {pk: fila['recuperacion']}}, convenios)
+    else:
+        filas = _buscar(reportes.filter(FILTROS[tab][1]), q, caps['solicitudes'])
+        if params.get('csv'):
+            return _csv(filas)
+        pagina = Paginator(filas, 5 if vista == 'resumen' else 15).get_page(params.get('page'))
+        for r in pagina:
+            r.etiqueta, r.color = _estado(r)
+        desglosar = list(pagina) if vista == 'reparto' else []
+        if detalle:
+            desglosar.append(detalle)
+        visibles = {r.conciliacion.pk for r in desglosar if hasattr(r, 'conciliacion')}
+        tablero = construir_tablero(consulta, datos, convenios, visibles=visibles)
+        if visibles:
+            _desglosar(desglosar, consulta, tablero, convenios)
     if hasattr(detalle, 'ingreso'):
         detalle.historia = detalle.ingreso.movimientos_libro.order_by('secuencia')
+        if caps['seguimiento_cartera']:
+            foto = obligaciones_autorizadas().filter(pk=detalle.fotografia_id).first()
+            if foto:
+                _saldo_actual(foto)
+                ctx['actual'] = foto
+    if fragmento == 'panel':
+        return _respuesta(request, plantilla, dict(ctx, r=detalle), fragmento)
     if vista == 'reparto' and caps['seguimiento_cartera']:
         ctx['programas'] = _programas(datos, params.get('programas'))
     pendientes = reportes.filter(PENDIENTES).aggregate(
@@ -231,18 +289,10 @@ def centro_view(request):
         ('revision', 'clock', 'En revisión', pendientes['cuantos'] - pendientes['seguros'],
          pendientes['monto'] - pendientes['importe_seguro'], 'gray'),
     ]
-    if params.get('registrar') and caps['registrar_pagos']:
-        registros = obligaciones_autorizadas()
-        if datos['institucion']:
-            registros = registros.filter(solicitud__institucion_id=datos['institucion'])
-        texto = params.get('buscar', '').strip()[:100]
-        registros = _buscar(registros, texto, caps['solicitudes'], registro=True)
-        ctx.update(registrar=True, buscar=texto, contratos=Paginator(
-            registros.order_by('-autorizada_en', 'pk'), 10).get_page(params.get('p')))
     if vista in ('resumen', 'tesoreria'):
         ctx.update(_flujo(consulta, datos))
-    ctx.update(tablero, pagina=pagina, pendientes=pendientes, tareas=tareas, detalle=detalle,
+    ctx.update(tablero, pagina=pagina, pendientes=pendientes, tareas=tareas,
                atencion=pendientes['cuantos'] + tot['cantidad_pendientes'],
-               q=q, tab=tab, tabs=FILTROS, tabs_actual=FILTROS[tab][0], datos=datos, cuadre=tot['confirmados'] == tot['aplicados'] + tot['pendientes'],
-               aplicar=request.user.has_perm(aplicacion_cuotas.PERMISO_APLICAR) and gobernanza_libro.operacion_ordinaria())
-    return render(request, plantilla, ctx)
+               tabs=FILTROS, tabs_actual=FILTROS[tab][0],
+               cuadre=tot['confirmados'] == tot['aplicados'] + tot['pendientes'])
+    return _respuesta(request, plantilla, ctx, fragmento)

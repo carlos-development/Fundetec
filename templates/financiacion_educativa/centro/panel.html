@@ -5,16 +5,17 @@
     <div><p class="eyebrow">{% if registrar %}Tesorería{% else %}{{ r.solicitud.referencia_externa }}{% endif %}</p>
       <h2 id="panel-titulo">{% if registrar %}Registrar ingreso{% else %}{% include 'financiacion_educativa/centro/persona.html' with s=r.solicitud %}{% endif %}</h2>
     </div>
-    <a autofocus class="btn icon" aria-label="Cerrar" href="{% destino %}{% if r %}#fila-{{ r.pk }}{% endif %}">{% icono 'close' %}</a>
+    <a {% if not fragmento %}autofocus{% endif %} class="btn icon" aria-label="Cerrar" href="{% destino %}{% if r %}#fila-{{ r.pk }}{% endif %}">{% icono 'close' %}</a>
   </div>
-  <div class="drawerbody">
+  <div class="drawerbody" tabindex="0">
     {% if registrar %}
     <p>Selecciona la obligación que recibió el pago.</p>
     <form class="tabletools">
       {% include 'financiacion_educativa/centro/filtros.html' %}
       <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="registrar" value="1">
       <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="q" value="{{ q }}">
-      <input type="hidden" name="page" value="{{ pagina.number }}">
+      <input type="hidden" name="page" value="{{ request.GET.page|default:"1" }}">
+      {% if request.GET.programas %}<input type="hidden" name="programas" value="{{ request.GET.programas }}">{% endif %}
       <input type="search" name="buscar" placeholder="Obligación" aria-label="Buscar obligación" value="{{ buscar }}"><button>Buscar</button>
     </form>
     {% for contrato in contratos %}
@@ -33,16 +34,16 @@
           <p>{{ r.ingreso.cuenta.entidad }} · {{ r.ingreso.referencia_verificada }}</p>
           <div class="summaryline">Aplicado neto <strong>{{ r.dinero_aplicado|pesos }}</strong></div>
           <div class="summaryline">Disponible <strong>{{ r.dinero_sin_destino|pesos }}</strong></div>
-          <a class="link" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}?banco=1">Evidencia bancaria {% icono 'download' %}</a>
+          <a class="link" target="_blank" rel="noopener" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}?banco=1">Evidencia bancaria {% icono 'download' %}</a>
         </div>
       {% endif %}
       {% if r.comprobante_id %}
-        {% if r.comprobante.estado_escaneo == 'SAFE' %}<a class="link" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}">Comprobante del pagador {% icono 'download' %}</a>
+        {% if r.comprobante.estado_escaneo == 'SAFE' %}<a class="link" target="_blank" rel="noopener" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}">Comprobante del pagador {% icono 'download' %}</a>
         {% else %}<p class="notice">Comprobante sin validación de seguridad. Consulta su estado en el expediente.</p>{% endif %}
       {% endif %}
       {% if r.ingreso %}
       <div class="detailblock">
-        <h3>Reparto comercial</h3>
+        <h3>Reparto comercial · este movimiento</h3>
         {% if not r.dinero_aplicado %}{% if r.compensado %}Reparto neto $0 tras compensación.{% else %}Sin importe aplicado.{% endif %}
         {% elif not r.ingreso.convenio_reparto %}Sin política aprobada
         {% elif r.ingreso.distribucion %}
@@ -50,7 +51,7 @@
           <div class="summaryline">{{ r.solicitud.institucion.nombre_comercial }} <strong>{{ r.ingreso.distribucion.total_institucion|pesos }}</strong></div>
           <div class="summaryline">Aprobado <strong>{{ r.ingreso.distribucion.total_aprobado|pesos }}</strong></div>
           <div class="progress"><span style="width:{% widthratio r.ingreso.recuperado r.ingreso.recuperacion.programa 100 %}%"></span></div>
-          <p class="small">Programa recuperado {{ r.ingreso.recuperado|pesos }} de {{ r.ingreso.recuperacion.programa|pesos }} · Faltan {{ r.ingreso.pendiente_programa|pesos }}</p>
+          <p class="small">Recuperación histórica al cierre de este ingreso · {{ r.ingreso.recuperado|pesos }} de {{ r.ingreso.recuperacion.programa|pesos }} · Faltan {{ r.ingreso.pendiente_programa|pesos }}</p>
         {% else %}{{ r.ingreso.convenio_reparto.version }} · Solo intereses. Consulta las aplicaciones por cuota.{% endif %}
       </div>
       {% endif %}
@@ -58,6 +59,19 @@
       <div class="summaryline"><span>Cuota {{ cuota.numero }} · {{ cuota.cubierta|yesno:"Cubierta,Abono parcial" }}</span>
         <span class="right">Capital {{ cuota.capital_neto|pesos }}<br>Interés {{ cuota.interes_neto|pesos }}</span></div>
       {% endfor %}
+      {% if actual %}
+      <div class="detailblock">
+        <h3>Obligación · saldo actual</h3>
+        {% if actual.revisar %}Saldo pendiente de revisión.
+        {% else %}
+          {% if r.ingreso.distribucion %}
+          <div class="summaryline">Recuperación comercial actual <strong>{{ actual.recuperado|pesos }}</strong></div>
+          <div class="summaryline">Por recuperar del programa <strong>{{ actual.faltante|pesos }}</strong></div>
+          {% endif %}
+          <div class="summaryline">Capital contractual pendiente <strong>{{ actual.pendiente|pesos }}</strong></div>
+        {% endif %}
+      </div>
+      {% endif %}
       <h3>Trazabilidad</h3>
       <div class="timeline">
         <div><b>{{ r.get_origen_display }}</b><small>{{ r.creado_en|date:"d/m/Y H:i" }} · {{ r.referencia_declarada }}</small></div>

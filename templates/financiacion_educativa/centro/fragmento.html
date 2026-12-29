@@ -1,0 +1,7 @@
+<div id="contenido" tabindex="-1" class="content" data-titulo="{{ titulo }}" data-vista="{{ vista }}">
+  <div id="consulta-estado" role="status"></div>
+  {% block contenido %}{% endblock %}
+</div>
+{% include "financiacion_educativa/centro/nav.html" with clase="nav" %}
+{% include "financiacion_educativa/centro/nav.html" with clase="mobile-nav" %}
+{% include "financiacion_educativa/centro/herramientas.html" %}

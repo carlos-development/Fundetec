@@ -1,0 +1,7 @@
+{% load centro_ui %}
+    <nav class="nav" aria-label="Herramientas">
+      {% if capacidades_operativas.seguimiento_cartera %}<a class="btn" href="{% url 'financiacion_educativa_web:operaciones:seguimiento-cartera' %}">{% icono "wallet" %} Cartera</a>{% endif %}
+      {% if capacidades_operativas.solicitudes %}<a class="btn" href="{% url 'financiacion_educativa_web:operaciones:obligaciones' %}">{% icono "file" %} Obligaciones</a>{% endif %}
+      <a class="btn" href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}{{ cf.sufijo }}">{% icono "inbox" %} Reportes de pago</a>
+      {% if capacidades_operativas.politicas_libro %}<a class="btn{% if cf.politicas %} active{% endif %}" {% if cf.politicas %}aria-current="page"{% endif %} href="{% url 'financiacion_educativa_web:operaciones:politicas-libro' %}{{ cf.sufijo }}">{% icono "lock" %} Políticas</a>{% endif %}
+    </nav>
