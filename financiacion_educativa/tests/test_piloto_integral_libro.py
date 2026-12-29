@@ -14,6 +14,7 @@ from financiacion_educativa.models import ArtefactoContractualEducativo, OutboxC
 from financiacion_educativa.models_libro import MovimientoLibroEducativo
 from financiacion_educativa.models_recaudos import AplicacionCuotaEducativa, ConciliacionRecaudoEducativo
 from financiacion_educativa.services import libro_pagos as libro
+from financiacion_educativa.services.notificaciones_pagos import PREFIJO_LIBRO
 from financiacion_educativa.services.estado_publico import obtener_resultado_publico
 from financiacion_educativa.services.plan_contractual_pdf import datos_plan_contractual, generar_plan_contractual_pdf
 from financiacion_educativa.tests.test_gobernanza_libro import DatosGobierno
@@ -63,7 +64,7 @@ class PilotoIntegralLibroTests(DatosGobierno, TestCase):
         identidad = self.identidad_contractual()
         datos_pdf = datos_plan_contractual(self.fotografia)
         ingreso = self.nuevo_ingreso(monto, fecha=fecha)
-        antes = OutboxCorreoEducativo.objects.count()
+        antes = set(OutboxCorreoEducativo.objects.values_list('pk', flat=True))
         previo, token = self.preview(ingreso, modo)
         self.assertFalse(MovimientoLibroEducativo.objects.exists())
         self.assertEqual(Decimal(previo['resultado']['capital']), Decimal(capital))
@@ -76,7 +77,12 @@ class PilotoIntegralLibroTests(DatosGobierno, TestCase):
         self.assertEqual(total['sin_destino'], Decimal(sin_destino))
         self.assertEqual(self.identidad_contractual(), identidad)
         self.assertEqual(datos_plan_contractual(self.fotografia), datos_pdf)
-        self.assertEqual(OutboxCorreoEducativo.objects.count(), antes)
+        # FUN-NOT-01 conserva la intención transaccional incluso con el despacho pausado.
+        self.assertEqual(OutboxCorreoEducativo.objects.count(), len(antes) + 1)
+        aviso = OutboxCorreoEducativo.objects.exclude(pk__in=antes).get()
+        self.assertEqual(aviso.clave_idempotencia, PREFIJO_LIBRO + str(movimiento.pk))
+        self.assertEqual(aviso.reporte_recaudo_id, ingreso.reporte_id)
+        self.assertEqual(aviso.intentos, 0)
         compensacion = libro.compensar(**self.datos_compensacion(movimiento))
         self.assertEqual(compensacion.compensa_id, movimiento.pk)
         total = self.comprobar_superficies()
@@ -85,6 +91,10 @@ class PilotoIntegralLibroTests(DatosGobierno, TestCase):
         self.assertEqual(total['sin_destino'], Decimal(monto))
         self.assertEqual(self.identidad_contractual(), identidad)
         self.assertEqual(MovimientoLibroEducativo.objects.count(), 2)
+        self.assertEqual(OutboxCorreoEducativo.objects.count(), len(antes) + 2)
+        aviso_compensacion = OutboxCorreoEducativo.objects.get(
+            clave_idempotencia=PREFIJO_LIBRO + str(compensacion.pk))
+        self.assertEqual(aviso_compensacion.intentos, 0)
 
     def test_cuota_completa_conciliar_contabilizar_consultar_compensar_cuadrar(self):
         self.assertEqual(self.fotografia.capital_financiado, Decimal('1142711'))
