@@ -430,7 +430,8 @@ class LibroPagosTests(DatosLibro, TestCase):
         self.assertEqual(self.client.get(url).status_code, 403)
         self.client.force_login(self.actor)
         r = self.client.get(url)
-        self.assertContains(r, 'Contabilizacion bloqueada')
+        self.assertContains(r, 'Contabilización bloqueada')
+        self.assertNotContains(r, 'id="contabilizar"')
         self.assertFalse(MovimientoLibroEducativo.objects.exists())
         consulta = self.client.get(reverse('financiacion_educativa_web:operaciones:libro-ingreso', args=[ingreso.pk]))
         self.assertContains(consulta, 'Dinero sin destino')
@@ -440,7 +441,7 @@ class LibroPagosTests(DatosLibro, TestCase):
         self.client.force_login(self.actor)
         url = reverse('financiacion_educativa_web:operaciones:libro-preview', args=[ingreso.pk])
         previo = self.client.get(url, {'modo': 'PARTIAL', 'politica': self.politica.pk})
-        self.assertContains(previo, 'Contabilizar con politica aprobada')
+        self.assertContains(previo, 'Contabilizar con política aprobada')
         datos = {**previo.context['confirmacion'].initial, 'motivo': 'Intencion verificada sintetica', 'confirmar': 'on'}
         destino = reverse('financiacion_educativa_web:operaciones:libro-ingreso', args=[ingreso.pk])
         self.assertRedirects(self.client.post(url, datos), destino)

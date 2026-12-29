@@ -1,7 +1,7 @@
 {% extends "financiacion_educativa/centro/accion.html" %}
 {% load static recaudo_format %}
 
-{% block title %}Recaudos y aplicaciones | Aprobado{% endblock %}
+{% block title %}Tablero de recaudos y aplicaciones | Aprobado{% endblock %}
 {% block extra_head %}
     {{ block.super }}
 
@@ -40,7 +40,7 @@
             </div>
             <div class="collections-filter-actions">
                 <button type="submit" class="collections-button collections-primary">Consultar</button>
-                <a href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}{{ cf.sufijo }}">Limpiar</a>
+                <a href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}">Limpiar</a>
             </div>
         </div>
     </form>
