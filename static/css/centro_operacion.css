@@ -147,3 +147,14 @@ body:has(.drawer) {overflow:hidden}
     border-radius:8px;
     padding:10px 16px;
 }
+
+/* El fondo mantiene su ancho y su posición mientras se consulta un movimiento. */
+html:has(#panel-centro) {scrollbar-gutter:stable}
+html:has(#panel-centro .drawer) {overflow:hidden;overscroll-behavior:none}
+.drawerbody {overscroll-behavior:contain}
+.drawerbody:focus-visible {outline-offset:-3px}
+.mov-table tr.selected td,.movcard.selected {background:#dfedff}
+.mov-table tr.selected td:first-child,.movcard.selected {box-shadow:inset 4px 0 #145ea9}
+#consulta-estado:not(:empty) {position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:white;
+ padding:12px 16px;border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 18px #102b5026;z-index:25}
+#resultados {scroll-margin-top:84px}

@@ -123,3 +123,33 @@ class CentroTests(Escenario, TestCase):
         self.assertEqual(len(acciones), 2)
         for accion in acciones:
             self.assertURLEqual(accion, evidencia)
+
+    def test_fragmento_filtra_antes_del_uuid_y_conserva_el_retorno(self):
+        from unittest.mock import patch
+        ingreso, _ = self.registrar()
+        filtros = dict(detalle=str(ingreso.reporte_id), vista='movimientos', page='2', q='REC')
+        with patch('financiacion_educativa.dashboards.operaciones.centro.construir_tablero',
+                   side_effect=AssertionError('No recalcular el tablero')):
+            panel = self.client.get(self.url, filtros, HTTP_X_CENTRO='panel')
+        self.assertEqual(panel['X-Centro'], 'panel')
+        self.assertIn('X-Centro', panel['Vary'])
+        for directiva in ('private', 'no-store'):
+            self.assertIn(directiva, panel['Cache-Control'])
+        self.assertContains(panel, 'role="dialog"')
+        self.assertNotContains(panel, '<html')
+        self.assertContains(panel, '?cf=')
+        for cambio in [{'institucion': self.otra.pk}, {'detalle': uuid4()}, {'detalle': 'xx'}]:
+            r = self.client.get(self.url, {**filtros, **cambio}, HTTP_X_CENTRO='panel')
+            self.assertEqual(r.status_code, 404)
+        self.assertEqual(self.client.get(self.url, filtros, HTTP_X_CENTRO='contenido').status_code, 404)
+        self.client.force_login(self.operador([PERMISO_ACCESO]))
+        self.assertEqual(self.client.get(self.url, filtros, HTTP_X_CENTRO='panel').status_code, 403)
+        self.client.force_login(self.operador([PERMISO_ACCESO, PERMISO_CONSULTAR]))
+        self.assertEqual(self.client.get(self.url, {'registrar': 1}, HTTP_X_CENTRO='panel').status_code, 403)
+
+    def test_contenido_parcial_conserva_errores_y_excluye_el_documento(self):
+        for filtros, status in [({'vista': 'bandejas'}, 200), ({'desde': 'no-valida'}, 400)]:
+            respuesta = self.client.get(self.url, filtros, HTTP_X_CENTRO='contenido')
+            self.assertContains(respuesta, 'id="contenido"', status_code=status)
+            self.assertNotContains(respuesta, '<html', status_code=status)
+            self.assertEqual(respuesta['X-Centro'], 'contenido')
