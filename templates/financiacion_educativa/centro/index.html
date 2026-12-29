@@ -50,6 +50,6 @@
 {% elif vista == 'bandejas' %}{% include 'financiacion_educativa/centro/cola.html' %}
 {% elif vista == 'reparto' %}{% include 'financiacion_educativa/centro/reparto.html' %}{% endif %}
 {% include 'financiacion_educativa/centro/tabla.html' %}
-<a class="link" href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}?desde={{ datos.desde|date:'Y-m-d' }}&amp;hasta={{ datos.hasta|date:'Y-m-d' }}&amp;institucion={{ datos.institucion|default:'' }}&amp;estado=CONFIRMED#movimientos">Tablero mensual y aplicaciones por cuota {% icono 'arrow' %}</a>
+<a class="link" href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}?desde={{ datos.desde|date:'Y-m-d' }}&amp;hasta={{ datos.hasta|date:'Y-m-d' }}&amp;institucion={{ datos.institucion|default:'' }}&amp;estado=CONFIRMED&amp;cf={{ cf.token }}#movimientos">Tablero mensual y aplicaciones por cuota {% icono 'arrow' %}</a>
 {% endif %}
 {% endblock %}

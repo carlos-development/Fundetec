@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Sum
 from django.http import FileResponse, Http404, HttpResponse
+from financiacion_educativa.dashboards.operaciones.navegacion_financiera import redirigir
 from django.shortcuts import get_object_or_404, render, redirect
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -210,7 +211,7 @@ def registrar_pago_recibido_view(request, application_id):
         else:
             messages.info(request, 'El movimiento ya estaba registrado. Revise el recaudo existente; no se crearon registros nuevos.'
                 if existente else 'Ingreso registrado por Operaciones. Pendiente de aplicacion a cuota.')
-            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=ingreso.reporte_id)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=ingreso.reporte_id)
     evidencia_form.use_required_attribute = False
     return render(request, 'financiacion_educativa/recaudos/registrar_recibido.html', _contexto(request,
         fotografia=fotografia, form=form, evidencia_form=evidencia_form,
@@ -343,7 +344,7 @@ def aplicar_cuota_view(request, reporte_id):
             form.add_error(None, error)
         else:
             messages.success(request, 'Pago aplicado a la cuota.')
-            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte_id)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte_id)
     return _render_detalle(request, get_object_or_404(_reportes(), pk=reporte_id), aplicar_form=form)
 
 
@@ -354,7 +355,7 @@ def confirmar_view(request, reporte_id):
     _habilitado()
     reporte = get_object_or_404(_reportes(), pk=reporte_id)
     if reporte.origen == 'OPERATIONS':
-        return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte.pk)
+        return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte.pk)
     if request.POST.get('accion') == 'vincular':
         try:
             if request.POST.get('confirmar_vinculo') != 'on':
@@ -364,21 +365,21 @@ def confirmar_view(request, reporte_id):
                 motivo=request.POST.get('motivo'))
         except ValidationError as error:
             messages.error(request, ' '.join(error.messages))
-            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte.pk)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte.pk)
         messages.success(request, 'Comprobante asociado al ingreso original sin registrar dinero adicional.')
-        return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=vinculo.ingreso.reporte_id)
+        return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=vinculo.ingreso.reporte_id)
     form = ConfirmarRecaudoForm(request.POST, actor=request.user)
     if form.is_valid():
         try:
             servicios.confirmar_recaudo(reporte_id=reporte_id, actor=request.user, cuenta_id=reporte.receptor.cuenta_id, **form.cleaned_data)
         except servicios.MovimientoBancarioRegistrado as error:
             messages.info(request, 'El movimiento ya estaba registrado. Consulte el recaudo existente; este reporte no se concilio de nuevo.')
-            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=error.reporte_id)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=error.reporte_id)
         except (ValidationError, ArchivoRecaudoEducativo.DoesNotExist) as error:
             _error(form, error if isinstance(error, ValidationError) else ValidationError({'evidencia_id': 'Evidencia no disponible.'}))
         else:
             messages.success(request, 'Ingreso confirmado pendiente de aplicacion. No se modifico el contrato ni el saldo.')
-            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte_id)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte_id)
     return _render_detalle(request, reporte, confirmar_form=form)
 
 
@@ -396,7 +397,7 @@ def rechazar_view(request, reporte_id):
             _error(form, error)
         else:
             messages.success(request, 'Reporte no conciliado. El motivo quedo registrado para el pagador.')
-            return redirect('financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte_id)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:recaudo-detalle', reporte_id=reporte_id)
     return _render_detalle(request, reporte, rechazar_form=form)
 
 

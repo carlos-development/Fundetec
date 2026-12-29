@@ -18,7 +18,7 @@
       <input type="search" name="buscar" placeholder="Obligación" aria-label="Buscar obligación" value="{{ buscar }}"><button>Buscar</button>
     </form>
     {% for contrato in contratos %}
-      <a data-salida class="summaryline" href="{% url 'financiacion_educativa_web:operaciones:registrar-pago-recibido' contrato.solicitud_id %}">
+      <a data-salida class="summaryline" href="{% url 'financiacion_educativa_web:operaciones:registrar-pago-recibido' contrato.solicitud_id %}{{ cf.sufijo }}">
         <span><b>{% include 'financiacion_educativa/centro/persona.html' with s=contrato.solicitud %}</b><br>{{ contrato.solicitud.referencia_externa }} · {{ contrato.solicitud.institucion.nombre_comercial }}</span>{% icono 'arrow' %}</a>
     {% empty %}<p class="empty">No hay obligaciones coincidentes.</p>{% endfor %}
     {% if contratos.has_previous %}<a class="btn" href="{% destino registrar=1 buscar=buscar p=contratos.previous_page_number %}">Anterior</a>{% endif %}
@@ -66,15 +66,15 @@
         {% for m in r.historia %}<div><b>{{ m.get_tipo_display }} · {{ m.importe|pesos }}</b>
           <small>{{ m.registrada_en|date:'d/m/Y H:i' }} · Capital {{ m.capital|pesos }} · Interés {{ m.intereses|pesos }}</small></div>{% endfor %}
       </div>
-      {% if capacidades_operativas.seguimiento_cartera %}<a class="link" data-salida href="{% url 'financiacion_educativa_web:operaciones:seguimiento-detalle' r.solicitud_id %}">Abrir en Cartera {% icono 'arrow' %}</a>{% endif %}
-      {% if capacidades_operativas.solicitudes %}<a class="link" data-salida href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' r.solicitud_id %}">Ver obligación {% icono 'arrow' %}</a>{% endif %}
+      {% if capacidades_operativas.seguimiento_cartera %}<a class="link" data-salida href="{% url 'financiacion_educativa_web:operaciones:seguimiento-detalle' r.solicitud_id %}{{ cf.sufijo }}">Abrir en Cartera {% icono 'arrow' %}</a>{% endif %}
+      {% if capacidades_operativas.solicitudes %}<a class="link" data-salida href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' r.solicitud_id %}{{ cf.sufijo }}">Ver obligación {% icono 'arrow' %}</a>{% endif %}
     {% endif %}
   </div>
   {% if r %}
   <div class="drawerfooter">
-    <a data-salida class="btn" href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' r.pk %}">{% if r.ingreso %}Expediente{% else %}Revisar reporte{% endif %}</a>
-    {% if r.ingreso %}<a data-salida class="btn" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' r.ingreso.pk %}">Ver libro</a>
-      {% if r.dinero_sin_destino and aplicar %}<a data-salida class="btn primary" href="{% url 'financiacion_educativa_web:operaciones:libro-preview' r.ingreso.pk %}">Revisar aplicación</a>{% endif %}
+    <a data-salida class="btn" href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' r.pk %}{{ cf.sufijo }}">{% if r.ingreso %}Expediente{% else %}Revisar reporte{% endif %}</a>
+    {% if r.ingreso %}<a data-salida class="btn" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' r.ingreso.pk %}{{ cf.sufijo }}">Ver libro</a>
+      {% if r.dinero_sin_destino and aplicar %}<a data-salida class="btn primary" href="{% url 'financiacion_educativa_web:operaciones:libro-preview' r.ingreso.pk %}{{ cf.sufijo }}">Revisar aplicación</a>{% endif %}
     {% endif %}
   </div>
   {% endif %}

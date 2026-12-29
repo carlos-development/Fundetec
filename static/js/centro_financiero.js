@@ -1,5 +1,16 @@
 // El servidor mantiene los filtros y el expediente. Los enlaces funcionan sin JS.
 (() => {
+  const simulation = document.querySelector('#simular');
+  const confirmation = document.querySelector('#contabilizar');
+  if (simulation && confirmation) {
+    const invalidate = () => {
+      confirmation.hidden = true;
+      confirmation.querySelector('button[type=submit]').disabled = true;
+      document.querySelector('#recalcular').hidden = false;
+    };
+    simulation.addEventListener('input', invalidate);
+    simulation.addEventListener('change', invalidate);
+  }
   const period = document.querySelector('.period');
   if (period) {
     const mobile = matchMedia('(max-width: 720px)');
@@ -36,20 +47,6 @@
       if (!event.target.closest('a') && !getSelection().toString()) row.querySelector('a').click();
     });
   });
-  document.querySelectorAll('[data-salida]').forEach(link => {
-    link.addEventListener('click', () => {
-      try {
-        sessionStorage.setItem('centro:volver', location.pathname + location.search);
-      } catch { /* En modo privado queda disponible el enlace general. */ }
-    });
-  });
-  const volver = document.querySelector('[data-centro]');
-  if (volver) {
-    try {
-      const previa = new URL(sessionStorage.getItem('centro:volver'), location.href);
-      if (previa.origin === location.origin && previa.pathname === volver.pathname) volver.search = previa.search;
-    } catch { /* Navegación sin almacenamiento. */ }
-  }
   document.addEventListener('submit', event => {
     if (event.defaultPrevented) return;
     event.target.setAttribute('aria-busy', 'true');

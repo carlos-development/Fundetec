@@ -41,3 +41,9 @@ def destino(context, **cambios):
 @register.inclusion_tag('financiacion_educativa/centro/icono.html')
 def icono(nombre):
     return {'icono': nombre}
+
+
+@register.simple_tag(takes_context=True)
+def contexto_centro(context):
+    from financiacion_educativa.dashboards.operaciones.navegacion_financiera import navegacion
+    return navegacion(context['request'])

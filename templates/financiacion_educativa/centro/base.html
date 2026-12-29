@@ -1,20 +1,22 @@
 {% load static centro_ui %}
+{% contexto_centro as cf %}
 <!doctype html>
 <html lang="es-CO">
 <head>
   <meta charset="utf-8">
   <meta name="referrer" content="same-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ titulo|default:"Operaciones" }} · Centro financiero · Aprobado</title>
-  <link rel="stylesheet" href="{% static 'css/centro_financiero.css' %}">
+  <title>{% block title %}{{ titulo|default:"Operaciones" }} · Centro financiero · Aprobado{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/centro_financiero.css' %}?v=ux03">
   {% block extra_head %}{% endblock %}
-  <link rel="stylesheet" href="{% static 'css/centro_operacion.css' %}">
-  <script defer src="{% static 'js/centro_financiero.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/centro_operacion.css' %}?v=ux03">
+  {% if not vista %}<link rel="stylesheet" href="{% static 'css/centro_formularios.css' %}?v=ux03">{% endif %}
+  <script defer src="{% static 'js/centro_financiero.js' %}?v=ux03"></script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 {% include 'financiacion_educativa/centro/simbolos.html' %}
 <a href="#contenido" class="skip">Ir al contenido</a>
-<div class="shell" {% if detalle or registrar %}inert{% endif %}>
+<div class="shell" {% if vista and detalle or vista and registrar %}inert{% endif %}>
   <aside class="sidebar" id="menu" tabindex="-1">
     <a class="brand" href="{% url 'financiacion_educativa_web:operaciones:inicio' %}"><img src="{% static 'images/logo-dark.png' %}" alt="Aprobado"></a>
     <a class="btn menu-mobile" href="#contenido">Cerrar menú</a>
@@ -24,8 +26,8 @@
     <nav class="nav" aria-label="Herramientas">
       {% if capacidades_operativas.seguimiento_cartera %}<a class="btn" href="{% url 'financiacion_educativa_web:operaciones:seguimiento-cartera' %}">{% icono "wallet" %} Cartera</a>{% endif %}
       {% if capacidades_operativas.solicitudes %}<a class="btn" href="{% url 'financiacion_educativa_web:operaciones:obligaciones' %}">{% icono "file" %} Obligaciones</a>{% endif %}
-      <a class="btn" href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}">{% icono "inbox" %} Reportes de pago</a>
-      {% if capacidades_operativas.politicas_libro %}<a class="btn" href="{% url 'financiacion_educativa_web:operaciones:politicas-libro' %}">{% icono "lock" %} Políticas</a>{% endif %}
+      <a class="btn" href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}{{ cf.sufijo }}">{% icono "inbox" %} Reportes de pago</a>
+      {% if capacidades_operativas.politicas_libro %}<a class="btn{% if cf.politicas %} active{% endif %}" {% if cf.politicas %}aria-current="page"{% endif %} href="{% url 'financiacion_educativa_web:operaciones:politicas-libro' %}{{ cf.sufijo }}">{% icono "lock" %} Políticas</a>{% endif %}
     </nav>
     <div class="sidebottom">
       <a class="btn" href="{% url 'financiacion_educativa_web:operaciones:inicio' %}">Panel operativo {% icono 'arrow' %}</a>
@@ -37,8 +39,8 @@
   <main class="main">
     <header class="topbar">
       <a class="btn menu-mobile icon" href="#menu" aria-label="Menú">{% icono "menu" %}</a>
-      <div class="crumb"><a class="desktopcrumb" href="{% url 'financiacion_educativa_web:operaciones:inicio' %}">Operaciones &nbsp; /</a><b>Recaudos</b> / {{ titulo|cut:"Resumen de recaudos"|default:"Resumen" }}</div>
-      <div class="topright">{% if local %}<span class="demo">DEMO LOCAL</span>{% endif %}<a class="btn icon reload" aria-label="Actualizar datos" href="">{% icono 'refresh' %}</a></div>
+      <div class="crumb"><a class="desktopcrumb" href="{% url 'financiacion_educativa_web:operaciones:inicio' %}">Operaciones &nbsp; /</a><b>Recaudos</b> / {% if vista == "resumen" %}Resumen{% else %}{% if cf.politicas %}Políticas{% else %}{{ titulo|default:"Gestión de pagos" }}{% endif %}{% endif %}</div>
+      <div class="topright">{% if local or is_non_production_environment %}<span class="demo">{% if local or deployment_environment == "test" %}DEMO LOCAL{% else %}{{ deployment_environment|upper }}{% endif %}</span>{% endif %}<a class="btn icon reload" aria-label="Actualizar datos" href="">{% icono 'refresh' %}</a></div>
     </header>
     <div class="content" id="contenido" tabindex="-1">
       {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
@@ -48,6 +50,6 @@
   </main>
   {% include "financiacion_educativa/centro/nav.html" with clase="mobile-nav" %}
 </div>
-{% if detalle or registrar %}{% include 'financiacion_educativa/centro/panel.html' with r=detalle %}{% endif %}
+{% if vista and detalle or vista and registrar %}{% include 'financiacion_educativa/centro/panel.html' with r=detalle %}{% endif %}
 </body>
 </html>

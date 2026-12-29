@@ -2,7 +2,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import F, OuterRef, Subquery
-from django.shortcuts import get_object_or_404, redirect, render
+from financiacion_educativa.dashboards.operaciones.navegacion_financiera import redirigir
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
@@ -138,7 +139,9 @@ class AlcanceForm(InstitucionForm):
 @requiere_permisos_operativos()
 @require_http_methods(['GET', 'POST'])
 def listado_view(request):
-    selector = InstitucionForm(request.GET or None, actor=request.user, auto_id='consulta_%s')
+    consulta = request.GET.copy()
+    consulta.pop('cf', None)
+    selector = InstitucionForm(consulta or None, actor=request.user, auto_id='consulta_%s')
     es_directa = request.method == 'POST' and request.POST.get('accion') == 'DIRECTA'
     if es_directa and not request.user.is_superuser:
         raise PermissionDenied
@@ -149,7 +152,7 @@ def listado_view(request):
         except ValidationError as error:
             directa.add_error(None, ' '.join(error.messages))
         else:
-            return redirect('financiacion_educativa_web:operaciones:politicas-libro')
+            return redirigir(request, 'financiacion_educativa_web:operaciones:politicas-libro')
     form = PrepararForm(request.POST if not es_directa and request.method == 'POST' else None, actor=request.user)
     if not es_directa and request.method == 'POST' and form.is_valid():
         datos = form.cleaned_data
@@ -160,7 +163,7 @@ def listado_view(request):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            return redirect('financiacion_educativa_web:operaciones:politica-detalle', propuesta_id=propuesta.pk)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:politica-detalle', propuesta_id=propuesta.pk)
     propuestas = []
     institucion = selector.cleaned_data['institucion'] if selector.is_valid() else None
     if institucion:
@@ -203,7 +206,7 @@ def detalle_view(request, propuesta_id):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            return redirect('financiacion_educativa_web:operaciones:politica-detalle', propuesta_id=propuesta.pk)
+            return redirigir(request, 'financiacion_educativa_web:operaciones:politica-detalle', propuesta_id=propuesta.pk)
     if libro.es_cuota_contractual(propuesta.reglas):
         filas = [
             ('Modalidad', 'Cuota contractual completa'),
@@ -229,7 +232,7 @@ def control_view(request):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            return redirect('financiacion_educativa_web:operaciones:politicas-libro')
+            return redirigir(request, 'financiacion_educativa_web:operaciones:politicas-libro')
     return render(request, 'financiacion_educativa/recaudos/control_piloto.html',
         _contexto(request, seccion_operativa='politicas-libro', form=form, control=ControlPilotoLibro.objects.get(pk=1)))
 
@@ -244,5 +247,5 @@ def alcances_view(request):
         datos.pop('confirmar')
         gobierno.asignar_alcance(institucion_id=datos.pop('institucion').pk,
             usuario_id=datos.pop('usuario').pk, actor=request.user, **datos)
-        return redirect('financiacion_educativa_web:operaciones:politicas-libro')
+        return redirigir(request, 'financiacion_educativa_web:operaciones:politicas-libro')
     return render(request, 'financiacion_educativa/recaudos/alcances_libro.html', _contexto(request, seccion_operativa='politicas-libro', form=form))

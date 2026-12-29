@@ -1,8 +1,10 @@
 from uuid import uuid4
 
 from django import forms
+from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.shortcuts import get_object_or_404, redirect, render
+from financiacion_educativa.dashboards.operaciones.navegacion_financiera import redirigir
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -17,12 +19,12 @@ from .permissions import requiere_permisos_operativos
 
 
 class VistaPreviaLibroForm(forms.Form):
-    modo = forms.ChoiceField(label='Operacion a simular', choices=libro.MODOS)
+    modo = forms.ChoiceField(label='Modalidad de aplicación', choices=libro.MODOS)
     importe = forms.DecimalField(label='Importe a procesar (COP)', required=False,
         decimal_places=2, max_digits=16, min_value=libro.CENTAVO,
         help_text='En blanco usa todo el disponible. Para una cuota completa indique el saldo pendiente.')
-    politica = forms.ModelChoiceField(label='Politica aprobada', required=False,
-        queryset=PoliticaLibroEducativo.objects.none(), empty_label='Escenario sintetico: no contabilizable')
+    politica = forms.ModelChoiceField(label='Política aprobada', required=False,
+        queryset=PoliticaLibroEducativo.objects.none(), empty_label='Simular sin contabilizar')
 
     def __init__(self, *args, ingreso, **kwargs):
         super().__init__(*args, **kwargs)
@@ -33,8 +35,8 @@ class VistaPreviaLibroForm(forms.Form):
 class ConfirmarLibroForm(forms.Form):
     token = forms.CharField(widget=forms.HiddenInput)
     clave = forms.UUIDField(widget=forms.HiddenInput)
-    motivo = forms.CharField(label='Motivo y verificacion de la finalidad', max_length=1000, widget=forms.Textarea(attrs={'rows': 2}))
-    confirmar = forms.BooleanField(label='Verifique la finalidad, la distribucion y el efecto proyectado.')
+    motivo = forms.CharField(label='Motivo y verificación de la finalidad', max_length=1000, widget=forms.Textarea(attrs={'rows': 2}))
+    confirmar = forms.BooleanField(label='Verifiqué la finalidad, la distribución y el efecto proyectado.')
 
 
 @never_cache
@@ -66,9 +68,13 @@ def consulta_view(request, ingreso_id):
 @require_http_methods(['GET', 'POST'])
 def preview_view(request, ingreso_id):
     _habilitado()
-    ingreso = get_object_or_404(ConciliacionRecaudoEducativo, pk=ingreso_id)
+    ingreso = get_object_or_404(libro.anotar_ingresos(
+        ConciliacionRecaudoEducativo.objects.select_related('reporte__solicitud__institucion')
+    ), pk=ingreso_id)
     inicial = {'modo': 'PARTIAL'}
-    if not request.GET and gobierno.operacion_ordinaria():
+    parametros = request.GET.copy()
+    parametros.pop('cf', None)
+    if not parametros and gobierno.operacion_ordinaria():
         try:
             politica = gobierno.resolver_politica(ingreso.reporte.solicitud.institucion_id, ingreso.fecha_efectiva)
         except ValidationError:
@@ -77,7 +83,7 @@ def preview_view(request, ingreso_id):
             inicial['politica'] = politica.pk
             if libro.es_cuota_contractual(politica.reglas):
                 inicial['modo'] = 'FULL'
-    form = VistaPreviaLibroForm(request.GET or inicial, ingreso=ingreso)
+    form = VistaPreviaLibroForm(parametros or inicial, ingreso=ingreso)
     resultado = None
     confirmacion = None
     error = None
@@ -89,7 +95,8 @@ def preview_view(request, ingreso_id):
             except ValidationError as exc:
                 error = exc.messages
             else:
-                return redirect('financiacion_educativa_web:operaciones:libro-ingreso', ingreso_id=ingreso.pk)
+                messages.success(request, 'Aplicación contabilizada. Revisa el saldo y el historial del ingreso.')
+                return redirigir(request, 'financiacion_educativa_web:operaciones:libro-ingreso', ingreso_id=ingreso.pk)
     elif form.is_valid():
         try:
             resultado, token = libro.preparar_preview(ingreso_id=ingreso.pk, actor=request.user,
@@ -134,7 +141,8 @@ def compensar_view(request, movimiento_id):
             except ValidationError as exc:
                 form.add_error(None, exc)
             else:
-                return redirect('financiacion_educativa_web:operaciones:libro-ingreso', ingreso_id=movimiento.ingreso_id)
+                messages.success(request, 'Compensación registrada. El movimiento original se conserva.')
+                return redirigir(request, 'financiacion_educativa_web:operaciones:libro-ingreso', ingreso_id=movimiento.ingreso_id)
     else:
         try:
             _, token = libro.preparar_compensacion(movimiento_id=movimiento.pk, actor=request.user)

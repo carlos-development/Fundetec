@@ -1,6 +1,5 @@
-{% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
+{% extends "financiacion_educativa/centro/accion.html" %}
 {% load static %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
 <h1>{{ propuesta.version }}</h1><p>{{ propuesta.institucion }} · {% if propuesta.es_sintetica %}SINTETICA: no representa aprobacion comercial{% else %}No sintetica{% endif %}</p>
 <p>Aplica a la fecha bancaria desde {{ propuesta.vigente_desde|date:"d/m/Y" }} hasta {{ propuesta.vigente_hasta|date:"d/m/Y"|default:"sin limite final" }}, ambos incluidos. La fecha de registro no cambia esta seleccion.</p>

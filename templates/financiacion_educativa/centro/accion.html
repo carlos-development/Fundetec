@@ -1,13 +1,14 @@
-{% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
-{% load static %}
+{% extends "financiacion_educativa/centro/base.html" %}
+{% load static centro_ui %}
 {% block extra_head %}
-  {{ block.super }}
-  <link rel="stylesheet" href="{% static 'css/centro_formularios.css' %}">
-  <script defer src="{% static 'js/centro_financiero.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">
 {% endblock %}
-{% block workspace_content %}
-  <div class="cf-action">
-    <a class="cf-back" data-centro href="{% url 'financiacion_educativa_web:operaciones:centro-financiero' %}">← Volver al centro financiero</a>
-    {% block operations_content %}{% endblock %}
+{% block contenido %}
+<div class="cf-action">
+  <div class="cf-context">
+    <a class="cf-back" data-centro href="{{ cf.volver }}">← {{ cf.etiqueta }}</a>
+    <span class="muted small">Operaciones · COP</span>
   </div>
+  {% block operations_content %}{% endblock %}
+</div>
 {% endblock %}

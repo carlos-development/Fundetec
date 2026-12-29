@@ -1,31 +1,125 @@
-.cf-action {
-    color: #152b48;
-    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-    overflow-wrap: anywhere;
-    min-width: 0;
-    max-width: 1150px;
-    margin-inline: auto;
+/* La estructura, navegación y tokens provienen de centro/base.html. */
+body {
+    --edu-ink:var(--ink);
+    --edu-line:var(--line);
+    --edu-muted:var(--muted);
+    --edu-soft:var(--bg);
+    --edu-white:white;
+    --edu-navy:var(--navy);
+    --edu-blue:var(--blue);
 }
-.cf-action .cf-back {display:inline-block;color:#145ea9;font-weight:600;margin-bottom:16px}
-.cf-action .edu-recaudos-workspace {border:1px solid #e3e9f0;background:white;border-radius:12px;padding:clamp(12px,2vw,28px);min-width:0}
-.cf-action .edu-dashboard-heading h1 {font-size:clamp(22px,3vw,28px);letter-spacing:-.6px;color:#102b50}
-.cf-action .edu-recaudos-band h2 {font-size:17px}
-.cf-action .edu-recaudos-notice {background:#eef5fe;border:1px solid #d9e6f5;border-radius:8px;color:#36597d}
-.cf-action .edu-recaudos-form :is(input:not([type=hidden]),textarea,select) {border-radius:8px;border-color:#a2b4c9}
-.cf-action .edu-recaudos-form button[type=submit] {background:#166ac4;min-height:44px;border-radius:8px;font-weight:600}
-.cf-action .edu-recaudos-form button[type=submit]:hover {background:#105aa9}
-.cf-action .edu-recaudos-form input[type=checkbox] {width:20px;min-height:20px;height:20px}
+.cf-action {min-width:0;overflow-wrap:anywhere}
+.cf-action :is(form,section,div,fieldset,dl,table) {min-width:0;max-width:100%}
+.cf-action :is(h1,h2,h3,dt,dd,p) {margin:0}
+.cf-action :is(h1,h2,h3) {color:var(--navy)}
+.cf-action h2 {font-size:17px}
+.cf-action :is(p,dd,li) {line-height:1.55}
+.cf-action p+p,.cf-action details p {margin-top:8px}
+.cf-context,.cf-action .edu-dashboard-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}
+.cf-action .edu-dashboard-heading p {color:var(--muted);font-size:14px;flex-basis:100%}
+.cf-action a:not(.edu-reparto-accion,.btn,.collections-button,.edu-recaudos-button,.edu-button) {color:#155da6;font-weight:600}
+.cf-action a:hover {text-decoration:underline}
+.cf-action .edu-ops-steps a {display:inline}
+.cf-action :is(.edu-recaudos-workspace,.edu-dashboard-panel,.collections-page) {max-width:none;width:100%;padding:0;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);background:transparent;border:none;box-shadow:none}
+.cf-action :is(.edu-recaudos-band,.edu-ops-evidence,.edu-recaudos-panel,.edu-dashboard-panel,.edu-dashboard-table-wrap,.edu-recaudos-disclosure,.edu-recaudos-workspace>form,.edu-dashboard-filter,.edu-recaudos-list-item) {
+    background:white;border:1px solid var(--line);border-radius:12px;padding:18px;
+}
+.cf-action .edu-dashboard-table-wrap {padding:0;overflow:auto}
+.cf-action .edu-recaudos-band,.cf-action .edu-ops-evidence {display:grid;gap:12px;align-content:start}
+.cf-action :is(.edu-recaudos-summary,.edu-dashboard-data-list,.cf-result) {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;padding:0;margin:0;
+}
+.cf-action :is(.edu-recaudos-summary,.edu-dashboard-data-list)>div {
+    border:1px solid var(--line);border-radius:10px;padding:14px;background:white;
+}
+.cf-action dt {color:var(--muted);font-size:12px}
+.cf-action dd,.cf-action strong {font-variant-numeric:tabular-nums}
+.cf-action dd {font-weight:650;font-size:15px;margin-top:6px}
+.cf-action :is(.edu-recaudos-amount,.edu-recaudos-summary dd) {white-space:normal}
+.cf-grid {display:grid;grid-template-columns:minmax(310px,0.87fr) minmax(0,1.45fr);gap:18px}
+.cf-stack,.cf-fields {display:grid;gap:16px;align-content:start}
+.cf-fields[hidden] {display:none}
+.cf-action .panelhead {padding:18px 20px}
+.cf-action .panelbody {padding:0 20px 20px}
+.cf-result {margin:16px 0}
+.cf-action .cf-result {grid-template-columns:repeat(3,minmax(0,1fr))}
+.cf-result>div {border-radius:10px;padding:14px;background:var(--bg)}
+.cf-result>div:first-child {background:var(--pale);color:#15569b}
+.cf-result small {font-size:12px}
+.cf-result strong {display:block;font-size:clamp(16px,1.35vw,23px);line-height:1.35;margin-top:6px;letter-spacing:-.5px}
+.cf-action .summaryline {align-items:baseline}
+.cf-action .cf-balance {margin:18px 0;table-layout:fixed}
+.cf-action table {white-space:normal;font-variant-numeric:tabular-nums;font-size:13px}
+.cf-balance :is(th,td):not(:first-child) {text-align:right}
+.cf-action th {font-size:12px;color:var(--muted)}
+.cf-action :is(th,td) {padding:12px;overflow-wrap:anywhere}
+.cf-action tbody tr:hover {background:#f7faff}
+.cf-action td small {display:block}
+.cf-action summary {cursor:pointer;font-weight:650;color:#155da6;padding:8px 0}
+.cf-action .panelbody details {margin-top:6px}
+.cf-action .edu-recaudos-disclosure[open]>summary {margin-bottom:14px}
+.cf-action .panelbody details[open] {padding:10px 14px;border-radius:8px;background:#f6f9fc}
+.cf-action :is(.edu-recaudos-notice,.edu-recaudos-caption,.notice) {
+    background:#eef5fe;border:1px solid #d9e6f5;border-radius:8px;padding:12px;color:#36597d;font-size:13px;
+}
+.content>.notice[role=status] {background:#e6f6ef;color:#126041;border-color:#bedfd0;margin-bottom:14px}
+.cf-action [role=alert],.cf-action .errorlist {padding:12px;color:#923321;background:#fff1ed;border-radius:8px;margin:8px 0;list-style:none}
+.cf-action .edu-ops-tabs {display:flex;flex-wrap:wrap;gap:6px;overflow:visible;border:none}
+.cf-action .edu-ops-tabs a {border:1px solid var(--line);border-radius:8px;background:#fff;min-height:44px;padding:10px 16px}
+.cf-action .edu-ops-tabs a[aria-current] {background:var(--navy);color:white}
+.cf-action .edu-ops-tabs a[aria-current] span {color:var(--navy);background:white;border-radius:4px;padding:2px 5px}
+.cf-action .edu-ops-steps {display:flex;flex-wrap:wrap;list-style:none;gap:6px;margin:0;padding:0}
+.cf-action .edu-ops-steps li {padding:6px 10px;color:var(--muted);font-size:12px;background:#fff;border-radius:6px}
+.cf-action .edu-ops-steps [aria-current] {background:var(--pale);color:#175591;font-weight:700}
+.cf-action label {display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+.cf-action .edu-recaudos-field small,.cf-action .helptext {display:block;color:var(--muted);font-size:12px;margin-top:5px}
+.cf-action form :is(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea) {
+    min-height:43px;width:100%;max-width:100%;padding:10px 12px;background:#fff;color:var(--ink);border:1px solid #9bacc0;border-radius:8px;font:inherit;
+}
+.cf-action form :is(input[type=checkbox],input[type=radio]) {min-height:20px;width:20px;height:20px;accent-color:var(--blue)}
+.cf-action .edu-recaudos-field:has(input[type=checkbox]) {display:flex;flex-wrap:wrap;align-items:start;gap:6px}
+.cf-action .edu-recaudos-field:has(input[type=checkbox]) label {order:1;flex:1}
+.cf-action .edu-recaudos-field .errorlist {order:2;flex-basis:100%}
 .cf-action .edu-recaudos-form [aria-invalid=true] {border-color:#a72a2a}
-.cf-action :focus-visible {outline:3px solid #166ac4;outline-offset:2px}
-.cf-action table {font-variant-numeric:tabular-nums}
-.cf-action form[aria-busy=true] {cursor:progress}
-.cf-action form[aria-busy=true] button[type=submit] {opacity:.7}
-
-.cf-action ul {padding-left:20px}
-.cf-action .edu-recaudos-workspace > p {margin-block:10px}
-.cf-action .edu-recaudos-summary {gap:12px}
-.cf-action .edu-recaudos-summary dd {font-variant-numeric:tabular-nums}
-@media(max-width:720px) {
-  .cf-action .edu-recaudos-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cf-action .edu-recaudos-summary > div {min-width:0}
+.cf-action :is(.edu-recaudos-form,.edu-dashboard-filter-primary) {display:grid;gap:14px;align-items:start}
+.cf-action .edu-recaudos-form :is(.edu-recaudos-field,p) {margin:0}
+.cf-action :is(.edu-recaudos-filters,.edu-query,.edu-dashboard-filter-primary,.edu-policy-grid,.edu-ops-columns) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;align-items:end}
+.cf-action .edu-ops-columns {grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-items:start}
+.cf-action :is(.edu-recaudos-actions,.edu-dashboard-filter-actions) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cf-action :is(button[type=submit],.edu-recaudos-button,.edu-button) {min-height:42px;padding:10px 14px;border:0;border-radius:8px;background:var(--blue);color:white;font-weight:600;justify-self:start;white-space:normal}
+.cf-action :is(button[type=submit],.edu-recaudos-button,.edu-button):hover {background:#105aa9}
+.cf-action .edu-recaudos-badge {justify-self:start;white-space:normal}
+.cf-action a:focus-visible,.cf-action summary:focus-visible {outline-offset:-2px}
+.cf-action details,.cf-action .panelbody {scroll-margin-top:20px}
+@media(max-width:1100px){
+  .cf-grid {grid-template-columns:minmax(0,1fr)}
+  .cf-action .cf-stack:first-child {grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}
 }
+@media(max-width:720px) {
+  .cf-action .cf-result {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .cf-result>div {padding:10px}
+  .cf-result>div:first-child {grid-column:1/-1}
+  .cf-result>div:first-child strong {font-size:21px}
+  .cf-action .panelhead {padding:15px 13px}
+  .cf-action .panelbody {padding:0 13px 14px}
+  .cf-action :is(.edu-recaudos-band,.edu-ops-evidence,.edu-dashboard-panel,.edu-recaudos-disclosure,.edu-recaudos-workspace>form) {padding:12px}
+  .cf-action .cf-balance :is(td,th) {font-size:12px;padding:10px 4px}
+  .cf-action .edu-ops-inbox,.cf-action .edu-ops-inbox :is(tbody,tr,td) {display:block;width:100%}
+  .cf-action .edu-ops-inbox thead {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .cf-action .edu-ops-inbox td[data-label] {display:grid;grid-template-columns:34% minmax(0,1fr);gap:8px}
+  .cf-action .edu-ops-inbox td[data-label]::before {content:attr(data-label);color:var(--muted)}
+  .cf-action .edu-ops-inbox td small {grid-column:2}
+  .cf-action .edu-ops-inbox tr {border-bottom:4px solid var(--bg)}
+  .cf-action .edu-ops-tabs a {padding:9px 10px}
+  .cf-action .actions .btn,.cf-action .actions button {flex:auto}
+  .cf-context {font-size:12px}
+}
+@media(max-width:380px) {
+  .cf-action .cf-result {grid-template-columns:1fr}
+  .cf-action .cf-balance tr {display:grid;grid-template-columns:repeat(2, minmax(0,1fr))}
+  .cf-action .cf-balance tr>:first-child {grid-column:1/-1}
+}
+
+.cf-action .edu-reparto-oscuro .edu-reparto-accion {color:#bde9ff}
+.cf-action .edu-dashboard-heading:has(>a:first-child) {align-items:flex-start;flex-direction:column}
+.cf-action .edu-dashboard-heading:has(>a:first-child) p {flex-basis:auto}

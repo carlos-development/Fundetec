@@ -1,9 +1,11 @@
 from decimal import Decimal
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from financiacion_educativa.dashboards.operaciones.navegacion_financiera import navegacion
 from financiacion_educativa.dashboards.operaciones.permissions import PERMISO_ACCESO
 from financiacion_educativa.services.recaudos import PERMISO_CONSULTAR
 from .test_consolidacion_recaudos import Escenario, QA
@@ -85,3 +87,25 @@ class CentroTests(Escenario, TestCase):
         prefijo = 'financiacion_educativa_web:operaciones:'
         r = self.client.get(reverse(prefijo + 'obligacion-detalle', args=[self.solicitud.pk]))
         self.assertContains(r, reverse(prefijo + 'libro-ingreso', args=[ingreso.pk]))
+
+    def test_vista_previa_conserva_origen_firmado_y_no_contabiliza(self):
+        ingreso, _ = self.registrar()
+        params = {'vista': 'movimientos', 'detalle': str(ingreso.reporte_id), 'q': 'REC', 'page': '1'}
+        pagina = self.client.get(self.url, {**params, 'next': 'https://example.org/'})
+        token = navegacion(pagina.wsgi_request)['token']
+        destino = reverse('financiacion_educativa_web:operaciones:libro-preview', args=[ingreso.pk])
+        for extra in ({}, {'modo': 'PARTIAL', 'importe': '-1'}):
+            r = self.client.get(destino, {'cf': token, **extra})
+            self.assertContains(r, 'class="shell"')
+            self.assertContains(r, 'Volver al movimiento')
+            self.assertURLEqual(navegacion(r.wsgi_request)['volver'], self.url + '?' + urlencode(params))
+        r = self.client.get(destino, {'cf': token + 'X', 'next': '//example.org'})
+        self.assertEqual(navegacion(r.wsgi_request)['volver'], self.url)
+        self.assertFalse(ingreso.movimientos_libro.exists())
+
+    def test_contexto_no_es_transferible_entre_operadores(self):
+        req = self.client.get(self.url, {'vista': 'tesoreria'}).wsgi_request
+        token = navegacion(req)['token']
+        self.client.force_login(self.operador([PERMISO_ACCESO, PERMISO_CONSULTAR]))
+        req = self.client.get(self.url, {'cf': token}).wsgi_request
+        self.assertEqual(navegacion(req)['volver'], self.url)

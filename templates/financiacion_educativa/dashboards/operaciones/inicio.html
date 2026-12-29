@@ -15,6 +15,7 @@
             <a href="{% url 'financiacion_educativa_web:operaciones:solicitudes' %}"><i class="bi bi-search" aria-hidden="true"></i> Consultar solicitudes</a>
         {% endif %}
         {% if capacidades_operativas.recaudos %}
+            <a href="{% url 'financiacion_educativa_web:operaciones:centro-financiero' %}"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Centro financiero</a>
             <a href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i> Tablero de recaudos</a>
         {% endif %}
     </nav>

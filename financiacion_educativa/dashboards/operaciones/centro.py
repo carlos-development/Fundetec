@@ -89,7 +89,9 @@ def _flujo(consulta, datos):
     barras = [dict(fecha=datos['desde'] + timedelta(days=i), banco=0, aplicado=0,
                    fin=min(datos['hasta'], datos['desde'] + timedelta(days=i + paso - 1)))
               for i in range(0, dias, paso)]
-    for fecha, recibido, aplicado in consulta.values_list('fecha_efectiva', 'monto_recibido', 'aplicado_neto'):
+    diarios = consulta.order_by().values('fecha_efectiva').annotate(
+        recibido=Sum('monto_recibido'), aplicado=Sum('aplicado_neto'))
+    for fecha, recibido, aplicado in diarios.values_list('fecha_efectiva', 'recibido', 'aplicado'):
         barra = barras[(fecha - datos['desde']).days // paso]
         barra['banco'] += recibido
         barra['aplicado'] += aplicado

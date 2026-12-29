@@ -42,7 +42,7 @@
     <tbody>
     {% for foto in programas %}
       <tr>
-        <td><a data-salida class="student" href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' foto.solicitud_id %}">{{ foto.solicitud.referencia_externa }} {% icono 'arrow' %}</a><div class="ref">{{ foto.solicitud.institucion.nombre_comercial }}</div></td>
+        <td><a data-salida class="student" href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' foto.solicitud_id %}{{ cf.sufijo }}">{{ foto.solicitud.referencia_externa }} {% icono 'arrow' %}</a><div class="ref">{{ foto.solicitud.institucion.nombre_comercial }}</div></td>
         <td data-title="Valor programa">{{ foto.valor_financiado|pesos }}</td>
         {% if foto.revisar %}<td colspan="4">Requiere conciliación operativa</td>
         {% elif foto.convenio.recuperar_valor_programa %}

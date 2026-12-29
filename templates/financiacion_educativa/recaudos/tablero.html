@@ -1,10 +1,10 @@
-{% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
+{% extends "financiacion_educativa/centro/accion.html" %}
 {% load static recaudo_format %}
 
 {% block title %}Recaudos y aplicaciones | Aprobado{% endblock %}
 {% block extra_head %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">
+
     <link rel="stylesheet" href="{% static 'css/financiacion_educativa_tablero_recaudos.css' %}">
     <link rel="stylesheet" href="{% static 'css/financiacion_educativa_reparto.css' %}">
 {% endblock %}
@@ -16,13 +16,13 @@
             <h1>Recaudos y aplicaciones</h1>
             <p>Ingresos confirmados en banco y su aplicación a cuotas.</p>
         </div>
-        <a class="collections-button" href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}">
+        <a class="collections-button" href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}{{ cf.sufijo }}">
             <svg class="collections-icon" aria-hidden="true" focusable="false"><use href="{% static 'images/recaudos/tablero-iconos.svg' %}#inboxes"></use></svg> Bandejas de trabajo
         </a>
     </header>
 
     <form method="get" class="edu-recaudos-form collections-filters" aria-labelledby="collection-filters-title"
-          data-loader-text="Consultando recaudos…">
+          data-loader-text="Consultando recaudos…">{% include "financiacion_educativa/centro/contexto.html" %}
         <div class="collections-filters-heading">
             <h2 id="collection-filters-title"><svg class="collections-icon" aria-hidden="true" focusable="false"><use href="{% static 'images/recaudos/tablero-iconos.svg' %}#funnel"></use></svg> Filtros de consulta</h2>
             <p>Fecha efectiva bancaria · Ambas fechas incluidas · COP</p>
@@ -40,7 +40,7 @@
             </div>
             <div class="collections-filter-actions">
                 <button type="submit" class="collections-button collections-primary">Consultar</button>
-                <a href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}">Limpiar</a>
+                <a href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}{{ cf.sufijo }}">Limpiar</a>
             </div>
         </div>
     </form>
@@ -195,7 +195,7 @@
                     {% for ingreso in pagina %}
                     <tr>
                         <td data-label="Obligación / Institución">
-                            <a class="collections-reference" href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' ingreso.reporte_id %}">{{ ingreso.reporte.solicitud.referencia_externa }}</a>
+                            <a class="collections-reference" href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' ingreso.reporte_id %}{{ cf.sufijo }}">{{ ingreso.reporte.solicitud.referencia_externa }}</a>
                             <small>{{ ingreso.reporte.solicitud.institucion.nombre_comercial }}</small>
                         </td>
                         <td data-label="Fecha efectiva"><time datetime="{{ ingreso.fecha_efectiva|date:'Y-m-d' }}">{{ ingreso.fecha_efectiva|date:"d/m/Y" }}</time></td>
@@ -217,7 +217,7 @@
                                     {% else %}<dl class="collections-installment-shares">
                                         {% include 'financiacion_educativa/recaudos/_partes_interes.html' with partes=cuota.reparto tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion nombre_institucion=ingreso.reporte.solicitud.institucion.nombre_comercial only %}
                                     </dl>{% endif %}
-                                    {% if perms.financiacion_educativa.consultar_solicitudes_operativas %}<a href="{% url 'financiacion_educativa_web:operaciones:seguimiento-detalle' ingreso.reporte.solicitud_id %}?bandeja=aplicados&amp;cuota={{ cuota.numero }}&amp;origen=tablero&amp;{{ querystring }}&amp;page={{ pagina.number }}#reparto-cuota">Ver cuota {{ cuota.numero }} en Cartera</a>{% endif %}
+                                    {% if perms.financiacion_educativa.consultar_solicitudes_operativas %}<a href="{% url 'financiacion_educativa_web:operaciones:seguimiento-detalle' ingreso.reporte.solicitud_id %}?bandeja=aplicados&amp;cf={{ cf.token }}&amp;cuota={{ cuota.numero }}&amp;origen=tablero&amp;{{ querystring }}&amp;page={{ pagina.number }}#reparto-cuota">Ver cuota {{ cuota.numero }} en Cartera</a>{% endif %}
                                 </div>
                             {% empty %}{% if ingreso.aplicado_neto %}
                                 <span class="collections-status is-applied">Aplicación contabilizada</span>
@@ -234,7 +234,7 @@
                                 {% if ingreso.tiene_aplicacion_registrada and not ingreso.aplicado_neto and not ingreso.convenio_reparto %}<span>Aplicación neta en cero · Sin política aprobada</span>{% endif %}
                                 <span class="collections-status is-pending">Sin destino {{ ingreso.disponible_libro|cop_recaudo }}</span>
                             {% endif %}
-                            <a class="collections-book" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' ingreso.pk %}">Ver libro</a>
+                            <a class="collections-book" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' ingreso.pk %}{{ cf.sufijo }}">Ver libro</a>
                         </td>
                     </tr>
                     {% empty %}
