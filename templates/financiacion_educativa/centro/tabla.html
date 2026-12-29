@@ -1,0 +1,61 @@
+{% load centro_ui %}
+<section class="panel tablepanel" id="resultados" tabindex="-1">
+  <div class="panelhead">
+    <div><h2>{% if vista == "resumen" %}Movimientos recientes{% elif vista == 'reparto' %}Aplicaciones del período{% else %}{{ tabs_actual }}{% endif %}</h2>
+    <p>{{ pagina.paginator.count }} movimiento{{ pagina.paginator.count|pluralize }} · {{ form.nombre_institucion|default:'Todas las instituciones' }}</p></div>
+    {% if vista == "resumen" %}<a class="btn ghost" href="{% destino vista='movimientos' %}">Ver todos {% icono 'arrow' %}</a>{% endif %}
+  </div>
+  {% if vista == "bandejas" or vista == "movimientos" or vista == "resumen" %}
+  <nav class="tabs" aria-label="Estado">
+    {% for k, opcion in tabs.items %}
+    <a href="{% destino tab=k %}#resultados" class="btn{% if k == tab %} active{% endif %}" {% if k == tab %}aria-current="page"{% endif %}>{{ opcion.0 }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <form class="tabletools" action="#resultados">
+    <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="tab" value="{{ tab }}">
+    {% include 'financiacion_educativa/centro/filtros.html' %}
+    <label class="search">{% icono 'search' %}<input aria-label="Buscar movimientos" name="q" type="search" maxlength="100" value="{{ q }}" placeholder="{% if capacidades_operativas.solicitudes %}Nombre, {% endif %}referencia u obligación"></label>
+    <button>Buscar</button>{% if q %}<a class="link" href="{% destino q=None page=None %}#resultados">Limpiar</a>{% endif %}
+  </form>
+  {% if pagina.object_list %}
+  <div class="tablewrap">
+    <table class="mov-table">
+      <thead><tr><th>Movimiento</th><th>Fecha y origen</th>{% if vista == 'reparto' %}<th class="right">Aplicado</th><th class="right">Institución</th><th class="right">Aprobado</th>{% else %}<th>Estado</th><th class="right">Importe</th><th class="right">Disponible</th>{% endif %}<th aria-label="Abrir"></th></tr></thead>
+      <tbody>{% for r in pagina %}
+      <tr data-id="{{ r.pk }}" id="fila-{{ r.pk }}">
+        <td><a class="student" href="{% destino detalle=r.pk %}">{% include 'financiacion_educativa/centro/persona.html' with s=r.solicitud %}</a>
+          <div class="ref">{{ r.conciliacion.referencia_verificada|default:r.referencia_declarada|default:'Sin referencia' }} · {{ r.solicitud.institucion.nombre_comercial }}</div></td>
+        <td>{{ r.fecha_centro|date:"d M Y" }}<div class="ref">{{ r.get_origen_display }}</div></td>
+        {% if vista == 'reparto' %}
+        <td class="right money">{{ r.dinero_aplicado|pesos }}</td>
+        {% if r.ingreso.distribucion %}<td class="right money">{{ r.ingreso.distribucion.total_institucion|pesos }}</td><td class="right money">{{ r.ingreso.distribucion.total_aprobado|pesos }}</td>
+        {% else %}<td colspan="2" class="right">{% if r.ingreso.convenio_reparto %}Convenio de intereses{% else %}Sin política aprobada{% endif %}</td>{% endif %}
+        {% else %}
+        <td><span class="status {{ r.color }}">{{ r.etiqueta }}</span></td>
+        <td class="right money"><b>{{ r.conciliacion.monto_recibido|default:r.monto_reportado|pesos }}</b></td>
+        <td class="right money">{% if r.conciliacion %}{{ r.dinero_sin_destino|pesos }}{% else %}—{% endif %}</td>
+        {% endif %}
+        <td>{% icono "arrow" %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="table-cards">{% for r in pagina %}
+    <a class="movcard" data-id="{{ r.pk }}" href="{% destino detalle=r.pk %}">
+      <b class="student">{% include 'financiacion_educativa/centro/persona.html' with s=r.solicitud %}</b>
+      <span class="money">{% if vista == 'reparto' %}{{ r.dinero_aplicado|pesos }}{% else %}{{ r.conciliacion.monto_recibido|default:r.monto_reportado|pesos }}{% endif %}</span>
+      <span class="ref">{{ r.fecha_centro|date:'d M' }} · {{ r.conciliacion.referencia_verificada|default:r.referencia_declarada|default:'Sin referencia' }}</span>
+      <span class="status {{ r.color }}">{{ r.etiqueta }}</span>
+      <small class="wide">{{ r.get_origen_display }} · {{ r.solicitud.institucion.nombre_comercial }}</small>
+      {% if vista == 'reparto' %}
+        <small class="wide">{% if r.ingreso.distribucion %}Institución {{ r.ingreso.distribucion.total_institucion|pesos }} · Aprobado {{ r.ingreso.distribucion.total_aprobado|pesos }}{% elif r.ingreso.convenio_reparto %}Convenio de intereses{% else %}Sin política aprobada{% endif %}</small>
+      {% elif r.dinero_sin_destino %}<small class="wide">Disponible {{ r.dinero_sin_destino|pesos }}</small>{% endif %}
+    </a>
+  {% endfor %}</div>
+  <div class="foot">
+    <span>{{ pagina.start_index }} – {{ pagina.end_index }} de {{ pagina.paginator.count }}</span>
+    {% if pagina.has_previous %}<a class="btn" href="{% destino page=pagina.previous_page_number %}#resultados">Anterior</a>{% endif %}
+    {% if pagina.has_next %}<a class="btn" href="{% destino page=pagina.next_page_number %}#resultados">Siguiente</a>{% endif %}
+  </div>
+  {% else %}<p class="empty">Sin movimientos para esta consulta. <a class="link" href="?vista=movimientos">Ver este mes</a></p>{% endif %}
+</section>

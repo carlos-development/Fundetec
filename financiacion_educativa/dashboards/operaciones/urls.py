@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import centro, views
 from .tablero_recaudos import tablero_view
 from . import seguimiento
 from . import libro
@@ -11,6 +11,7 @@ from financiacion_educativa.web import recaudos
 app_name = 'operaciones'
 
 urlpatterns = [
+    path('recaudos/centro/', centro.centro_view, name='centro-financiero'),
     path('politicas-libro/', politicas_libro.listado_view, name='politicas-libro'),
     path('politicas-libro/control/', politicas_libro.control_view, name='control-piloto-libro'),
     path('politicas-libro/alcances/', politicas_libro.alcances_view, name='alcances-libro'),

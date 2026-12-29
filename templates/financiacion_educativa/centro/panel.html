@@ -1,0 +1,81 @@
+{% load centro_ui %}
+<div class="drawer-back open"></div>
+<section class="drawer open" role="dialog" aria-modal="true" aria-labelledby="panel-titulo">
+  <div class="drawerhead">
+    <div><p class="eyebrow">{% if registrar %}Tesorería{% else %}{{ r.solicitud.referencia_externa }}{% endif %}</p>
+      <h2 id="panel-titulo">{% if registrar %}Registrar ingreso{% else %}{% include 'financiacion_educativa/centro/persona.html' with s=r.solicitud %}{% endif %}</h2>
+    </div>
+    <a autofocus class="btn icon" aria-label="Cerrar" href="{% destino %}{% if r %}#fila-{{ r.pk }}{% endif %}">{% icono 'close' %}</a>
+  </div>
+  <div class="drawerbody">
+    {% if registrar %}
+    <p>Selecciona la obligación que recibió el pago.</p>
+    <form class="tabletools">
+      {% include 'financiacion_educativa/centro/filtros.html' %}
+      <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="registrar" value="1">
+      <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="q" value="{{ q }}">
+      <input type="hidden" name="page" value="{{ pagina.number }}">
+      <input type="search" name="buscar" placeholder="Obligación" aria-label="Buscar obligación" value="{{ buscar }}"><button>Buscar</button>
+    </form>
+    {% for contrato in contratos %}
+      <a data-salida class="summaryline" href="{% url 'financiacion_educativa_web:operaciones:registrar-pago-recibido' contrato.solicitud_id %}">
+        <span><b>{% include 'financiacion_educativa/centro/persona.html' with s=contrato.solicitud %}</b><br>{{ contrato.solicitud.referencia_externa }} · {{ contrato.solicitud.institucion.nombre_comercial }}</span>{% icono 'arrow' %}</a>
+    {% empty %}<p class="empty">No hay obligaciones coincidentes.</p>{% endfor %}
+    {% if contratos.has_previous %}<a class="btn" href="{% destino registrar=1 buscar=buscar p=contratos.previous_page_number %}">Anterior</a>{% endif %}
+    {% if contratos.has_next %}<a class="btn" href="{% destino registrar=1 buscar=buscar p=contratos.next_page_number %}">Siguiente</a>{% endif %}
+    {% else %}
+      <span class="status {{ r.color }}">{{ r.etiqueta }}</span>
+      <div class="detailamount">{{ r.ingreso.monto_recibido|default:r.monto_reportado|pesos }}</div>
+      <p class="muted">{{ r.solicitud.institucion.nombre_comercial }} · {{ r.get_origen_display }}</p>
+      {% if r.ingreso %}
+        <div class="detailblock">
+          <h3>Confirmado en banco · {{ r.fecha_centro|date:'d M Y' }}</h3>
+          <p>{{ r.ingreso.cuenta.entidad }} · {{ r.ingreso.referencia_verificada }}</p>
+          <div class="summaryline">Aplicado neto <strong>{{ r.dinero_aplicado|pesos }}</strong></div>
+          <div class="summaryline">Disponible <strong>{{ r.dinero_sin_destino|pesos }}</strong></div>
+          <a class="link" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}?banco=1">Evidencia bancaria {% icono 'download' %}</a>
+        </div>
+      {% endif %}
+      {% if r.comprobante_id %}
+        {% if r.comprobante.estado_escaneo == 'SAFE' %}<a class="link" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}">Comprobante del pagador {% icono 'download' %}</a>
+        {% else %}<p class="notice">Comprobante sin validación de seguridad. Consulta su estado en el expediente.</p>{% endif %}
+      {% endif %}
+      {% if r.ingreso %}
+      <div class="detailblock">
+        <h3>Reparto comercial</h3>
+        {% if not r.dinero_aplicado %}{% if r.compensado %}Reparto neto $0 tras compensación.{% else %}Sin importe aplicado.{% endif %}
+        {% elif not r.ingreso.convenio_reparto %}Sin política aprobada
+        {% elif r.ingreso.distribucion %}
+          <p class="small">{{ r.ingreso.convenio_reparto.version }}</p>
+          <div class="summaryline">{{ r.solicitud.institucion.nombre_comercial }} <strong>{{ r.ingreso.distribucion.total_institucion|pesos }}</strong></div>
+          <div class="summaryline">Aprobado <strong>{{ r.ingreso.distribucion.total_aprobado|pesos }}</strong></div>
+          <div class="progress"><span style="width:{% widthratio r.ingreso.recuperado r.ingreso.recuperacion.programa 100 %}%"></span></div>
+          <p class="small">Programa recuperado {{ r.ingreso.recuperado|pesos }} de {{ r.ingreso.recuperacion.programa|pesos }} · Faltan {{ r.ingreso.pendiente_programa|pesos }}</p>
+        {% else %}{{ r.ingreso.convenio_reparto.version }} · Solo intereses. Consulta las aplicaciones por cuota.{% endif %}
+      </div>
+      {% endif %}
+      {% for cuota in r.ingreso.cuotas_aplicadas %}
+      <div class="summaryline"><span>Cuota {{ cuota.numero }} · {{ cuota.cubierta|yesno:"Cubierta,Abono parcial" }}</span>
+        <span class="right">Capital {{ cuota.capital_neto|pesos }}<br>Interés {{ cuota.interes_neto|pesos }}</span></div>
+      {% endfor %}
+      <h3>Trazabilidad</h3>
+      <div class="timeline">
+        <div><b>{{ r.get_origen_display }}</b><small>{{ r.creado_en|date:"d/m/Y H:i" }} · {{ r.referencia_declarada }}</small></div>
+        {% if r.ingreso %}<div><b>Confirmado en banco</b><small>{{ r.ingreso.confirmada_en|date:"d/m/Y H:i" }}</small></div>{% endif %}
+        {% if r.ingreso.aplicacion %}<div>Cuota {{ r.ingreso.aplicacion.cuota.numero }} aplicada</div>{% endif %}
+        {% for m in r.historia %}<div><b>{{ m.get_tipo_display }} · {{ m.importe|pesos }}</b>
+          <small>{{ m.registrada_en|date:'d/m/Y H:i' }} · Capital {{ m.capital|pesos }} · Interés {{ m.intereses|pesos }}</small></div>{% endfor %}
+      </div>
+      {% if capacidades_operativas.seguimiento_cartera %}<a class="link" data-salida href="{% url 'financiacion_educativa_web:operaciones:seguimiento-detalle' r.solicitud_id %}">Abrir en Cartera {% icono 'arrow' %}</a>{% endif %}
+      {% if capacidades_operativas.solicitudes %}<a class="link" data-salida href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' r.solicitud_id %}">Ver obligación {% icono 'arrow' %}</a>{% endif %}
+    {% endif %}
+  </div>
+  {% if r %}
+  <div class="drawerfooter">
+    <a data-salida class="btn" href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' r.pk %}">{% if r.ingreso %}Expediente{% else %}Revisar reporte{% endif %}</a>
+    {% if r.ingreso %}<a data-salida class="btn" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' r.ingreso.pk %}">Ver libro</a>
+      {% if r.dinero_sin_destino and aplicar %}<a data-salida class="btn primary" href="{% url 'financiacion_educativa_web:operaciones:libro-preview' r.ingreso.pk %}">Revisar aplicación</a>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</section>

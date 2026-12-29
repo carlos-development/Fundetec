@@ -28,6 +28,7 @@
                 <a{% if seccion_operativa == 'seguimiento-cartera' %} class="is-active" aria-current="page"{% endif %} href="{% url 'financiacion_educativa_web:operaciones:seguimiento-cartera' %}"><i class="bi bi-calendar2-week" aria-hidden="true"></i> Seguimiento de cartera</a>
             {% endif %}
             {% if capacidades_operativas.recaudos %}
+                <a href="{% url 'financiacion_educativa_web:operaciones:centro-financiero' %}"><i class="bi bi-grid-1x2" aria-hidden="true"></i> Centro financiero</a>
                 <a{% if seccion_operativa == 'tablero-recaudos' %} class="is-active" aria-current="page"{% endif %} href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}"><i class="bi bi-bar-chart" aria-hidden="true"></i> Tablero de recaudos</a>
                 <a{% if seccion_operativa == 'recaudos' %} class="is-active" aria-current="page"{% endif %} href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}"><i class="bi bi-bank" aria-hidden="true"></i> Reportes de pago</a>
             {% endif %}

@@ -1,0 +1,87 @@
+from decimal import Decimal
+from uuid import uuid4
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from financiacion_educativa.dashboards.operaciones.permissions import PERMISO_ACCESO
+from financiacion_educativa.services.recaudos import PERMISO_CONSULTAR
+from .test_consolidacion_recaudos import Escenario, QA
+
+
+@override_settings(**QA)
+class CentroTests(Escenario, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('financiacion_educativa_web:operaciones:centro-financiero')
+        self.client.force_login(self.actor)
+
+    def test_lectura_y_registro_separados(self):
+        self.client.force_login(self.operador([PERMISO_ACCESO]))
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_login(self.operador([PERMISO_ACCESO, PERMISO_CONSULTAR]))
+        self.assertNotContains(self.client.get(self.url, {'registrar': '1'}), 'Registrar ingreso')
+        self.assertEqual(self.client.post(self.url).status_code, 405)
+
+    def test_movimiento_parcial_y_compensacion_en_cuadre(self):
+        from financiacion_educativa.services import libro_pagos
+        ingreso, _ = self.registrar(monto='10000')
+        movimiento = self.abonar(ingreso, '2500.43')
+        for vista in ('resumen', 'movimientos', 'bandejas', 'tesoreria', 'reparto'):
+            with self.subTest(vista=vista):
+                r = self.client.get(self.url, {'vista': vista, 'detalle': ingreso.reporte_id})
+                self.assertContains(r, 'Aplicado parcialmente')
+                self.assertTrue(r.context['cuadre'])
+                self.assertEqual(r.context['totales']['pendientes'], Decimal('7499.57'))
+        libro_pagos.compensar(**self.compensacion(movimiento))
+        r = self.client.get(self.url, {'vista': 'tesoreria'})
+        self.assertContains(r, 'Compensado')
+        self.assertEqual(r.context['totales']['pendientes'], 10000)
+        self.assertEqual(sum(b['aplicado'] for b in r.context['barras']), 0)
+
+    def test_cohorte_exportacion_y_detalle(self):
+        ingreso, _ = self.registrar()
+        filtros = dict(institucion=self.otra.pk)
+        self.assertNotContains(self.client.get(self.url, {**filtros, 'csv': 1}), 'REC-SINTETICO')
+        self.assertContains(self.client.get(self.url, {'csv': 1}), 'REC-SINTETICO')
+        self.assertEqual(self.client.get(self.url, {**filtros, 'detalle': ingreso.reporte_id}).status_code, 404)
+        self.assertEqual(self.client.get(self.url, {'detalle': uuid4()}).status_code, 404)
+        self.assertEqual(self.client.get(self.url, {'desde': '2026-12-20', 'hasta': '2026-12-19'}).status_code, 400)
+
+    def test_reporte_no_incrementa_ingresos(self):
+        self.reportar()
+        r = self.client.get(self.url)
+        self.assertEqual(r.context['pendientes']['cuantos'], 1)
+        self.assertEqual(r.context['pendientes']['seguros'], 0)
+        self.assertEqual(r.context['totales']['confirmados'], 0)
+
+    def test_solo_ultimo_escaneo_limpio_pasa_a_conciliar(self):
+        reporte, _ = self.reportar()
+        self.escanear(reporte.comprobante_id)
+        r = self.client.get(self.url, {'vista': 'bandejas'})
+        self.assertEqual(r.context['pendientes']['seguros'], 1)
+        self.assertContains(r, 'Reportado')
+        self.assertEqual(r.context['totales']['confirmados'], 0)
+
+    def test_reparto_por_ingreso_y_saldo_comercial(self):
+        from financiacion_educativa.models_reparto_intereses import ConvenioRepartoInteresEducativo
+        from .test_consolidacion_recaudos import DIA1
+        ingreso, _ = self.registrar()
+        self.abonar(ingreso)
+        params = {'vista': 'reparto', 'detalle': ingreso.reporte_id}
+        self.assertContains(self.client.get(self.url, params), 'Sin política aprobada')
+        ConvenioRepartoInteresEducativo.objects.create(
+            institucion=self.institucion, version='QA-01', vigente_desde=DIA1,
+            porcentaje_aprobado=Decimal('80'), recuperar_valor_programa=True,
+            aprobado_por=self.actor, referencia_aprobacion='Solo pruebas')
+        r = self.client.get(self.url, params)
+        self.assertEqual(r.context['distribucion_periodo'].total, ingreso.monto_recibido)
+        self.assertEqual(r.context['detalle'].ingreso.distribucion.total, ingreso.monto_recibido)
+        self.assertContains(r, 'Capital pendiente del crédito')
+
+    def test_obligacion_con_movimiento_enlaza_su_libro(self):
+        ingreso, _ = self.registrar()
+        self.abonar(ingreso)
+        prefijo = 'financiacion_educativa_web:operaciones:'
+        r = self.client.get(reverse(prefijo + 'obligacion-detalle', args=[self.solicitud.pk]))
+        self.assertContains(r, reverse(prefijo + 'libro-ingreso', args=[ingreso.pk]))

@@ -1,0 +1,31 @@
+.cf-action {
+    color: #152b48;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    max-width: 1150px;
+    margin-inline: auto;
+}
+.cf-action .cf-back {display:inline-block;color:#145ea9;font-weight:600;margin-bottom:16px}
+.cf-action .edu-recaudos-workspace {border:1px solid #e3e9f0;background:white;border-radius:12px;padding:clamp(12px,2vw,28px);min-width:0}
+.cf-action .edu-dashboard-heading h1 {font-size:clamp(22px,3vw,28px);letter-spacing:-.6px;color:#102b50}
+.cf-action .edu-recaudos-band h2 {font-size:17px}
+.cf-action .edu-recaudos-notice {background:#eef5fe;border:1px solid #d9e6f5;border-radius:8px;color:#36597d}
+.cf-action .edu-recaudos-form :is(input:not([type=hidden]),textarea,select) {border-radius:8px;border-color:#a2b4c9}
+.cf-action .edu-recaudos-form button[type=submit] {background:#166ac4;min-height:44px;border-radius:8px;font-weight:600}
+.cf-action .edu-recaudos-form button[type=submit]:hover {background:#105aa9}
+.cf-action .edu-recaudos-form input[type=checkbox] {width:20px;min-height:20px;height:20px}
+.cf-action .edu-recaudos-form [aria-invalid=true] {border-color:#a72a2a}
+.cf-action :focus-visible {outline:3px solid #166ac4;outline-offset:2px}
+.cf-action table {font-variant-numeric:tabular-nums}
+.cf-action form[aria-busy=true] {cursor:progress}
+.cf-action form[aria-busy=true] button[type=submit] {opacity:.7}
+
+.cf-action ul {padding-left:20px}
+.cf-action .edu-recaudos-workspace > p {margin-block:10px}
+.cf-action .edu-recaudos-summary {gap:12px}
+.cf-action .edu-recaudos-summary dd {font-variant-numeric:tabular-nums}
+@media(max-width:720px) {
+  .cf-action .edu-recaudos-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cf-action .edu-recaudos-summary > div {min-width:0}
+}
