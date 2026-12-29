@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -118,4 +119,7 @@ class CentroTests(Escenario, TestCase):
         ns = 'financiacion_educativa_web:operaciones:'
         r = self.client.get(reverse(ns + 'recaudo-detalle', args=[reporte.pk]), {'cf': token})
         evidencia = reverse(ns + 'recaudo-evidencia', args=[reporte.pk], query={'cf': token})
-        self.assertContains(r, f'formaction="{evidencia}"', count=2)
+        acciones = re.findall(r'formaction="([^"]+)"', r.content.decode())
+        self.assertEqual(len(acciones), 2)
+        for accion in acciones:
+            self.assertURLEqual(accion, evidencia)
