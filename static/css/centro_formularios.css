@@ -34,7 +34,7 @@ body {
 }
 :where(.cf-action) dt {color:var(--muted);font-size:12px}
 .cf-action .edu-reparto-oscuro .edu-reparto-panel dt {color:var(--reparto-secundario)}
-.cf-action .collections-distribution.is-composed h2 {color:#102e43}
+.cf-action .collections-distribution h2 {color:white}
 .cf-action dd,.cf-action strong {font-variant-numeric:tabular-nums}
 .cf-action dd {font-weight:650;font-size:15px;margin-top:6px}
 .cf-action :is(.edu-recaudos-amount,.edu-recaudos-summary dd) {white-space:normal}
