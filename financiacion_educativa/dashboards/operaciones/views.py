@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -249,6 +251,10 @@ def obligacion_detalle_view(request, application_id):
                 raise Http404 from None
         else:
             fotografia = get_object_or_404(consulta)
+        # SQLite devuelve el identificador de la subconsulta sin guiones.
+        # El conversor <uuid:ingreso_id> requiere la forma canónica al invertir la URL.
+        if saldo.get('libro_ingreso_id'):
+            saldo['libro_ingreso_id'] = UUID(str(saldo['libro_ingreso_id']))
         fecha_autorizacion = saldo.get('corte_anterior_a_autorizacion')
         if fecha_autorizacion:
             formulario.add_error('fecha_corte',

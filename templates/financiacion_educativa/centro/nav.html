@@ -1,0 +1,9 @@
+{% load centro_ui %}
+<nav class="{{ clase }}" aria-label="Centro financiero">
+{% for codigo, seccion in cf.secciones.items %}
+  <a class="btn{% if cf.vista == codigo %} active{% endif %}" {% if cf.vista == codigo %}aria-current="page"{% endif %}
+     href="{% if vista %}{% destino vista=codigo %}{% else %}{{ cf.centro }}{% if '?' in cf.centro %}&amp;{% else %}?{% endif %}vista={{ codigo }}{% endif %}">{% icono seccion.0 %} {{ seccion.1 }}
+     {% if clase == "nav" and codigo == "bandejas" and vista %}<span class="count">{{ atencion|default:0 }}</span>{% endif %}
+  </a>
+{% endfor %}
+</nav>

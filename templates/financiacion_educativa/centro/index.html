@@ -1,0 +1,55 @@
+{% extends "financiacion_educativa/centro/base.html" %}
+{% load centro_ui %}
+{% block contenido %}
+<div class="heading">
+  <div><div class="eyebrow">Centro financiero</div><h1>{{ titulo }}</h1><p>{{ descripcion }}</p></div>
+  <div class="actions">
+    {% if datos %}<a class="btn" href="{% destino csv=1 %}" title="Exportar movimientos filtrados">{% icono 'download' %} Exportar CSV</a>
+    {% if capacidades_operativas.registrar_pagos %}<a class="btn primary" href="{% destino registrar=1 %}">{% icono 'plus' %} Registrar ingreso</a>{% endif %}{% endif %}
+  </div>
+</div>
+<form class="toolbar" method="get">
+  <input type="hidden" name="vista" value="{{ vista }}">
+  <details class="period" {% if form.errors %}open{% endif %}>
+    <summary>{% if datos %}{{ datos.desde|date:'d/m/y' }} – {{ datos.hasta|date:'d/m/y' }}{% else %}Período{% endif %}</summary>
+    <div><label>Desde {{ form.desde }}</label><label>Hasta {{ form.hasta }}</label></div>
+  </details>
+  {% if vista == 'movimientos' or vista == 'bandejas' %}
+    <input type="hidden" name="tab" value="{{ tab }}">
+  {% endif %}
+  <label class="institution"><span>Institución</span>{{ form.institucion }}</label>
+  <button class="apply-filter">{% icono 'filter' %} Filtrar</button>
+  <a class="btn ghost" href="?vista={{ vista }}">Este mes</a>
+  <span class="filter-note">Pesos colombianos · COP</span>
+</form>
+{% if form.errors %}<div role="alert" class="notice">{{ form.errors }}</div>
+{% else %}
+{% if vista == 'resumen' or vista == 'tesoreria' %}
+<section class="kpis" aria-label="Indicadores del período">
+  {% include 'financiacion_educativa/centro/indicador.html' with nombre='Confirmado en banco' monto=totales.confirmados icon='bank' filtro='banco' cantidad=totales.cantidad_confirmados texto='ingresos confirmados' %}
+  {% include 'financiacion_educativa/centro/indicador.html' with nombre='Aplicado a obligaciones' monto=totales.aplicados icon='check' filtro='aplicados' color='good' cantidad=totales.cantidad_aplicados texto='con aplicación neta' %}
+  {% include 'financiacion_educativa/centro/indicador.html' with nombre='Disponible por aplicar' monto=totales.pendientes icon='wallet' filtro='aplicar' cantidad=totales.cantidad_pendientes texto='ingresos con saldo' %}
+  {% include 'financiacion_educativa/centro/indicador.html' with nombre='Por verificar' monto=pendientes.monto icon='clock' filtro='reportados' color='warn' cantidad=pendientes.cuantos texto='reportes sin confirmar' %}
+</section>
+<div class="rowgrid">
+  {% include 'financiacion_educativa/centro/flujo.html' %}
+  {% if vista == 'resumen' %}{% include 'financiacion_educativa/centro/cola.html' %}
+  {% else %}
+  <section class="panel">
+    <div class="panelhead"><h2>Cuadre de tesorería</h2><span class="status {% if cuadre %}applied{% else %}review{% endif %}">{{ cuadre|yesno:'Cuadra,Revisar' }}</span></div>
+    <div class="panelbody">
+      <div class="summaryline">Capital aplicado <strong>{{ totales.capital|pesos }}</strong></div>
+      <div class="summaryline">Interés aplicado <strong>{{ totales.intereses|pesos }}</strong></div>
+      <div class="summaryline">Disponible <strong>{{ totales.pendientes|pesos }}</strong></div>
+      <div class="summaryline">Confirmado en banco <strong>{{ totales.confirmados|pesos }}</strong></div>
+      <a class="link" href="{% destino vista='reparto' %}">Consultar reparto {% icono 'arrow' %}</a>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% elif vista == 'bandejas' %}{% include 'financiacion_educativa/centro/cola.html' %}
+{% elif vista == 'reparto' %}{% include 'financiacion_educativa/centro/reparto.html' %}{% endif %}
+{% include 'financiacion_educativa/centro/tabla.html' %}
+<a class="link" href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}?desde={{ datos.desde|date:'Y-m-d' }}&amp;hasta={{ datos.hasta|date:'Y-m-d' }}&amp;institucion={{ datos.institucion|default:'' }}&amp;estado=CONFIRMED&amp;cf={{ cf.token }}#movimientos">Tablero mensual y aplicaciones por cuota {% icono 'arrow' %}</a>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+{% load centro_ui %}
+<a class="kpi {{ color }}" href="{% destino vista='movimientos' tab=filtro %}">
+  <div class="kt">{{ nombre }} <span class="ki">{% icono icon %}</span></div>
+  <div class="val money">{{ monto|pesos }}</div><div class="sub">{{ cantidad }} {{ texto }}</div>
+</a>

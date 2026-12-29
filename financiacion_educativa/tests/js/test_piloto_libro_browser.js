@@ -49,11 +49,11 @@ test('Piloto nativo: dos operadores, revision, aprobacion, libro, compensacion y
     await captura(operador, '03-previa-parcial');
     await operador.locator('#id_motivo').fill('Finalidad y distribucion sinteticas verificadas');
     await operador.locator('#id_confirmar').check();
-    await operador.getByRole('button', { name: 'Contabilizar con politica aprobada', exact: true }).click();
+    await operador.getByRole('button', { name: 'Contabilizar con política aprobada', exact: true }).click();
     await operador.getByRole('heading', { name: 'Libro del ingreso', exact: true }).waitFor();
     await captura(operador, '04-contabilizado');
     await aprobador.goto(base + process.env.EDU_PILOT_LEDGER);
-    await aprobador.getByRole('link', { name: 'Revisar compensacion independiente del ultimo movimiento', exact: true }).click();
+    await aprobador.getByRole('link', { name: 'Revisar compensación del último movimiento', exact: true }).click();
     await captura(aprobador, '05-compensacion-independiente');
     await aprobador.locator('#id_motivo').fill('Compensacion completa de ensayo autorizada independientemente');
     await aprobador.locator('#id_confirmar').check();
@@ -68,7 +68,7 @@ test('Piloto nativo: dos operadores, revision, aprobacion, libro, compensacion y
     await aprobador.getByRole('button', { name: 'Confirmar control', exact: true }).click();
     await captura(aprobador, '07-piloto-detenido');
     await operador.goto(base + process.env.EDU_PILOT_PREVIEW + '?modo=PARTIAL&politica=' + politica);
-    assert.equal(await operador.getByRole('button', { name: 'Contabilizar con politica aprobada' }).count(), 0);
+    assert.equal(await operador.getByRole('button', { name: 'Contabilizar con política aprobada' }).count(), 0);
     await captura(operador, '08-bloqueo-escrituras');
     assert.equal((await operador.goto(base + process.env.EDU_PILOT_LEDGER)).status(), 200);
 });

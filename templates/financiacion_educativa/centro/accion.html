@@ -1,0 +1,14 @@
+{% extends "financiacion_educativa/centro/base.html" %}
+{% load static centro_ui %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">
+{% endblock %}
+{% block contenido %}
+<div class="cf-action">
+  <div class="cf-context">
+    <a class="cf-back" data-centro href="{{ cf.volver }}">← {{ cf.etiqueta }}</a>
+    <span class="muted small">Operaciones · COP</span>
+  </div>
+  {% block operations_content %}{% endblock %}
+</div>
+{% endblock %}

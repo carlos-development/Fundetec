@@ -1,0 +1,16 @@
+{% load centro_ui %}
+<section class="panel work">
+  <div class="panelhead"><h2>Atención operativa</h2><span class="count">{{ atencion }} pendientes</span></div>
+  <div class="panelbody">
+    <div class="queue">
+    {% for codigo, icon, label, cantidad, dinero, color in tareas %}
+      <a class="qitem" href="{% destino vista='bandejas' tab=codigo %}#resultados">
+        <span class="qico {{ color }}">{% icono icon %}</span>
+        <span><b>{{ label }}</b><small>{{ cantidad }} movimiento{{ cantidad|pluralize }}</small></span>
+        <span class="qamount money">{{ dinero|pesos }}</span>{% icono "arrow" %}
+      </a>
+    {% endfor %}
+    </div>
+    <p class="queue-note">Los reportes usan la fecha declarada hasta confirmar el ingreso en banco.</p>
+  </div>
+</section>

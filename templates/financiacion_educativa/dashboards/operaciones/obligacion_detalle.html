@@ -1,11 +1,11 @@
-{% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
+{% extends request.GET.cf|yesno:"financiacion_educativa/centro/accion.html,financiacion_educativa/dashboards/operaciones/_base.html" %}
 {% load financiacion_format recaudo_format tz %}
 {% block title %}Obligaci&oacute;n {{ obligacion.referencia }} | Aprobado{% endblock %}
 {% block operations_content %}
 {% if seguimiento_regreso %}<a href="{{ seguimiento_regreso }}">Volver al seguimiento filtrado</a>{% endif %}
 <header class="edu-dashboard-heading"><a class="edu-dashboard-text-link" href="{% url 'financiacion_educativa_web:operaciones:obligaciones' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Obligaciones</a><h1>{{ obligacion.referencia }}</h1><p>{{ obligacion.solicitante }} &middot; {{ obligacion.documento }}</p></header>
 <section class="edu-dashboard-panel"><h2>Contrato autorizado</h2><dl class="edu-dashboard-data-list">
-    {% if capacidades_operativas.registrar_pagos %}<div><dt>Ingreso recibido en el banco</dt><dd><a class="edu-button" href="{% url 'financiacion_educativa_web:operaciones:registrar-pago-recibido' fotografia.solicitud_id %}"><i class="bi bi-plus-circle" aria-hidden="true"></i> Registrar pago recibido</a></dd></div>{% endif %}
+    {% if capacidades_operativas.registrar_pagos %}<div><dt>Ingreso recibido en el banco</dt><dd><a class="edu-button" href="{% url 'financiacion_educativa_web:operaciones:registrar-pago-recibido' fotografia.solicitud_id %}{{ cf.sufijo }}"><i class="bi bi-plus-circle" aria-hidden="true"></i> Registrar pago recibido</a></dd></div>{% endif %}
     <div><dt>Instituci&oacute;n</dt><dd>{{ obligacion.institucion }}</dd></div><div><dt>Curso financiado</dt><dd>{{ obligacion.curso }}</dd></div>
     <div><dt>Autorizaci&oacute;n efectiva</dt><dd>{{ obligacion.autorizada_en|timezone:"America/Bogota"|date:"d/m/Y H:i" }}</dd></div><div><dt>Fotograf&iacute;a contractual</dt><dd>Versi&oacute;n {{ fotografia.numero_version }} &middot; {{ fotografia.version_regla }}</dd></div>
     <div><dt>Inicio del plan</dt><dd>{{ fotografia.fecha_inicio_plan|date:"d/m/Y"|default:"No registrado" }}</dd></div><div><dt>Primer vencimiento</dt><dd>{{ fotografia.fecha_primer_vencimiento|date:"d/m/Y"|default:"No registrado" }}</dd></div>
@@ -14,7 +14,7 @@
 {% include 'financiacion_educativa/recaudos/_saldo_vigente.html' %}
 <section class="edu-dashboard-panel" aria-labelledby="capital-corte-titulo">
     <h2 id="capital-corte-titulo">Capital pendiente a fecha de corte</h2>
-    <form method="get" class="edu-dashboard-filter-primary">
+    <form method="get" class="edu-dashboard-filter-primary">{% include "financiacion_educativa/centro/contexto.html" %}
         {% for campo, valor in filtros_regreso.items %}<input type="hidden" name="{{ campo }}" value="{{ valor }}">{% endfor %}
         <div class="edu-dashboard-filter{% if formulario_corte.fecha_corte.errors %} has-error{% endif %}">
             <label for="{{ formulario_corte.fecha_corte.id_for_label }}">{{ formulario_corte.fecha_corte.label }}</label>
@@ -25,7 +25,7 @@
     </form>
     {% if libro_ingreso_id %}
         <p>La obligaci&oacute;n tiene movimientos de Libro 2B hasta el {{ fecha_corte|date:"d/m/Y" }}. Para reconstruir el capital a esa fecha, revisa los movimientos del libro ampliado hasta el d&iacute;a elegido. La vista de Libro 2B muestra el estado actual.</p>
-        {% if capacidades_operativas.recaudos %}<a class="edu-dashboard-text-link" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' libro_ingreso_id %}">Abrir Libro 2B (vista actual)</a>{% else %}<p>Solicita la revisi&oacute;n a un operador con acceso a Recaudos.</p>{% endif %}
+        {% if capacidades_operativas.recaudos %}<a class="edu-dashboard-text-link" href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' libro_ingreso_id %}{{ cf.sufijo }}">Abrir Libro 2B (vista actual)</a>{% else %}<p>Solicita la revisi&oacute;n a un operador con acceso a Recaudos.</p>{% endif %}
     {% elif capital_inconsistente %}
         <p role="alert">El capital aplicado supera el capital contractual. El corte requiere revisi&oacute;n operativa.</p>
     {% elif mostrar_aplicaciones %}

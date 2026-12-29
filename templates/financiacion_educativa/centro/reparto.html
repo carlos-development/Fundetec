@@ -1,0 +1,65 @@
+{% load centro_ui recaudo_format %}
+<p class="notice advisory">El reparto atribuye importes comerciales según el convenio de cada fecha bancaria. Los giros a las partes se gestionan por separado.</p>
+<div class="reparto-grid">
+  <section class="panel">
+    <div class="panelhead"><div><h2>Distribución del período</h2><p>Convenios con recuperación del programa</p></div></div>
+    <div class="panelbody">
+      {% if distribucion_periodo %}
+      <div class="detailamount">{{ distribucion_periodo.total|cop_recaudo }}</div>
+      <div class="distribution" aria-hidden="true">
+        <span style="width:{% widthratio distribucion_periodo.total_institucion distribucion_periodo.total 100 %}%"></span>
+        <span style="width:{% widthratio distribucion_periodo.total_aprobado distribucion_periodo.total 100 %}%"></span>
+      </div>
+      <div class="summaryline"><span><i class="dot part"></i>{{ form.nombre_institucion|default:'Instituciones' }}</span><strong>{{ distribucion_periodo.total_institucion|cop_recaudo }}</strong></div>
+      <div class="summaryline"><span><i class="dot"></i>Aprobado</span><strong>{{ distribucion_periodo.total_aprobado|cop_recaudo }}</strong></div>
+      {% elif reparto_periodo %}Convenio de intereses sin recuperación del programa.
+      {% elif totales.aplicados %}Sin política aprobada{% else %}Sin aplicaciones netas.{% endif %}
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><div><h2>Composición comercial</h2><p>Capital e intereses del período</p></div></div>
+    <div class="panelbody">
+      {% if reparto_periodo %}
+        {% if distribucion_periodo %}
+        <div class="summaryline">Capital institución <strong>{{ distribucion_periodo.capital_institucion|cop_recaudo }}</strong></div>
+        <div class="summaryline">Excedente de capital Aprobado <strong>{{ distribucion_periodo.capital_aprobado|cop_recaudo }}</strong></div>
+        {% endif %}
+        <div class="summaryline">Interés institución {% if not varias_tasas %}· {{ tasa_institucion|floatformat:'-2' }} %{% endif %}<strong>{{ reparto_periodo.institucion|cop_recaudo }}</strong></div>
+        <div class="summaryline">Interés Aprobado {% if not varias_tasas %}· {{ tasa_aprobado|floatformat:'-2' }} %{% endif %}<strong>{{ reparto_periodo.aprobado|cop_recaudo }}</strong></div>
+        <p class="small muted">Intereses de todos los convenios aplicables. {% if varias_tasas %}Hay varias tasas en el período.{% endif %}</p>
+      {% else %}Sin intereses asignados.{% endif %}
+    </div>
+  </section>
+  {% if capital_sin_convenio or interes_sin_convenio %}
+    <p class="wide notice">Fuera del reparto · Capital sin recuperación pactada {{ capital_sin_convenio|pesos }} · Interés sin convenio {{ interes_sin_convenio|pesos }}</p>
+  {% endif %}
+</div>
+{% if programas %}
+<section class="panel tablepanel" id="programas">
+  <div class="panelhead"><div><h2>Recuperación de programas</h2><p>Histórico completo por obligación según el convenio vigente hoy. El capital pendiente del crédito se muestra aparte.</p></div></div>
+  <table class="contracts">
+    <thead><tr><th>Obligación</th><th>Valor programa</th><th>Recuperado</th><th>Por recuperar</th><th>Progreso</th><th>Capital pendiente del crédito</th></tr></thead>
+    <tbody>
+    {% for foto in programas %}
+      <tr>
+        <td><a data-salida class="student" href="{% url 'financiacion_educativa_web:operaciones:obligacion-detalle' foto.solicitud_id %}{{ cf.sufijo }}">{{ foto.solicitud.referencia_externa }} {% icono 'arrow' %}</a><div class="ref">{{ foto.solicitud.institucion.nombre_comercial }}</div></td>
+        <td data-title="Valor programa">{{ foto.valor_financiado|pesos }}</td>
+        {% if foto.revisar %}<td colspan="4">Requiere conciliación operativa</td>
+        {% elif foto.convenio.recuperar_valor_programa %}
+        <td data-title="Recuperado">{{ foto.recuperado|pesos }}</td>
+        <td data-title="Por recuperar">{{ foto.faltante|pesos }}</td>
+        <td><div class="progress"><span style="width:{% widthratio foto.recuperado foto.valor_financiado 100 %}%"></span></div></td>
+        <td data-title="Capital pendiente del crédito">{{ foto.pendiente|pesos }}</td>
+        {% elif foto.convenio %}<td colspan="4">Sin recuperación pactada</td>
+        {% else %}<td colspan="4">Sin política aprobada</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="foot">
+    {{ programas.start_index }} – {{ programas.end_index }} de {{ programas.paginator.count }}
+    {% if programas.has_previous %}<a class="btn" href="{% destino programas=programas.previous_page_number %}#programas">Anterior</a>{% endif %}
+    {% if programas.has_next %}<a class="btn" href="{% destino programas=programas.next_page_number %}#programas">Siguiente</a>{% endif %}
+  </div>
+</section>
+{% endif %}

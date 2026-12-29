@@ -1,4 +1,4 @@
-{% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
+{% extends request.GET.cf|yesno:"financiacion_educativa/centro/accion.html,financiacion_educativa/dashboards/operaciones/_base.html" %}
 {% load static recaudo_format %}
 {% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}"><link rel="stylesheet" href="{% static 'css/financiacion_educativa_reparto.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
@@ -19,8 +19,9 @@
     <article>
         <strong>Ingreso del {{ ingreso.fecha_efectiva|date:"d/m/Y" }}</strong>
         {% url 'financiacion_educativa_web:operaciones:libro-ingreso' ingreso.pk as url_movimiento %}
+        {% firstof cf.sufijo "" as contexto_retorno %}
         {% if reparto %}
-        {% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo=ingreso.convenio_reparto.version reparto=reparto nombre=fotografia.solicitud.institucion.nombre_comercial accion_url=url_movimiento accion="Ver movimiento de respaldo" tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado programa=fotografia.valor_financiado recuperado=cuota.recuperado|default_if_none:ingreso.recuperado pendiente=cuota.pendiente_programa|default_if_none:ingreso.pendiente_programa only %}
+        {% include 'financiacion_educativa/recaudos/_distribucion.html' with titulo=ingreso.convenio_reparto.version reparto=reparto nombre=fotografia.solicitud.institucion.nombre_comercial accion_url=url_movimiento|add:contexto_retorno accion="Ver movimiento de respaldo" tasa_institucion=ingreso.convenio_reparto.porcentaje_institucion tasa_aprobado=ingreso.convenio_reparto.porcentaje_aprobado programa=fotografia.valor_financiado recuperado=cuota.recuperado|default_if_none:ingreso.recuperado pendiente=cuota.pendiente_programa|default_if_none:ingreso.pendiente_programa only %}
         {% elif ingreso.convenio_reparto %}<p>Convenio de intereses · Capital sin política aprobada</p>{% include 'financiacion_educativa/recaudos/_partes_interes.html' with partes=cuota.reparto nombre_institucion=fotografia.solicitud.institucion.nombre_comercial only %}
         {% else %}<p>Sin política aprobada</p>{% endif %}
         {% if not reparto %}<a href="{{ url_movimiento }}">Ver movimiento de respaldo</a>{% endif %}

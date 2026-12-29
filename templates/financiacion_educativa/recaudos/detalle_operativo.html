@@ -1,15 +1,19 @@
-{% extends "financiacion_educativa/dashboards/operaciones/_base.html" %}
+{% extends "financiacion_educativa/centro/accion.html" %}
 {% load static recaudo_format l10n %}
-{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/financiacion_educativa_recaudos.css' %}">{% endblock %}
 {% block operations_content %}<div class="edu-recaudos-workspace edu-ops-workspace">
+<header class="edu-dashboard-heading"><h1>{% if reporte.conciliacion %}Detalle del ingreso{% else %}Revisar reporte{% endif %}</h1><p>{{ reporte.solicitud.referencia_externa }} &middot; {{ reporte.solicitud.institucion.nombre_comercial }}</p></header>
 {% if reporte.conciliacion %}
-<p>Aplicado {{ reporte.dinero_aplicado|cop_recaudo }} · Disponible {{ reporte.dinero_sin_destino|cop_recaudo }}</p>
+<div class="cf-result">
+  <div><small>Confirmado en banco</small><strong>{{ reporte.conciliacion.monto_recibido|cop_recaudo }}</strong></div>
+  <div><small>Aplicado</small><strong>{{ reporte.dinero_aplicado|cop_recaudo }}</strong></div>
+  <div><small>Disponible</small><strong>{{ reporte.dinero_sin_destino|cop_recaudo }}</strong></div>
+</div>
 {% if modo_ordinario and puede_aplicar and reporte.dinero_sin_destino > 0 %}
-<a class="edu-recaudos-button" href="{% url 'financiacion_educativa_web:operaciones:libro-preview' reporte.conciliacion.pk %}">Elegir aplicación y revisar</a>
-{% endif %}<p><a href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' reporte.conciliacion.pk %}">Consultar libro y previsualizar aplicaciones</a></p>{% endif %}
+<a class="edu-recaudos-button" href="{% url 'financiacion_educativa_web:operaciones:libro-preview' reporte.conciliacion.pk %}{{ cf.sufijo }}">Elegir aplicación y revisar</a>
+{% endif %}<p><a href="{% url 'financiacion_educativa_web:operaciones:libro-ingreso' reporte.conciliacion.pk %}{{ cf.sufijo }}">Consultar libro y previsualizar aplicaciones</a></p>{% endif %}
 {% if seguimiento_regreso %}<a href="{{ seguimiento_regreso }}">Volver al seguimiento filtrado</a>{% endif %}
-<header class="edu-dashboard-heading"><h1>Revisar reporte</h1><p>{{ reporte.solicitud.referencia_externa }} &middot; {{ reporte.solicitud.institucion.nombre_comercial }}</p></header>
-{% if reporte.conciliacion.aplicacion %}{% include "financiacion_educativa/recaudos/_recorrido_operativo.html" with solicitud_id=reporte.solicitud_id paso='resultado' %}{% elif reporte.conciliacion %}{% include "financiacion_educativa/recaudos/_recorrido_operativo.html" with solicitud_id=reporte.solicitud_id paso='aplicar' %}{% else %}{% include "financiacion_educativa/recaudos/_recorrido_operativo.html" with solicitud_id=reporte.solicitud_id paso='evidencia' %}{% endif %}
+
+{% if reporte.conciliacion.aplicacion or reporte.dinero_aplicado and not reporte.dinero_sin_destino %}{% include "financiacion_educativa/recaudos/_recorrido_operativo.html" with solicitud_id=reporte.solicitud_id paso='resultado' %}{% elif reporte.conciliacion %}{% include "financiacion_educativa/recaudos/_recorrido_operativo.html" with solicitud_id=reporte.solicitud_id paso='aplicar' %}{% else %}{% include "financiacion_educativa/recaudos/_recorrido_operativo.html" with solicitud_id=reporte.solicitud_id paso='evidencia' %}{% endif %}
 {% if reporte.conciliacion or reporte.rechazo %}
 {% include "financiacion_educativa/recaudos/_errores.html" with form=confirmar_form enlaces=False %}
 {% include "financiacion_educativa/recaudos/_errores.html" with form=evidencia_form enlaces=False %}
@@ -27,7 +31,7 @@
 {% endif %}
  </details>
 {% if reporte.conciliacion %}
-{% for v in reporte.conciliacion.vinculos.all %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' v.reporte_id %}">Reporte asociado</a> · {{ v.creado_en|date:"d/m/Y H:i" }} · {{ v.motivo }}</p>{% endfor %}
+{% for v in reporte.conciliacion.vinculos.all %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' v.reporte_id %}{{ cf.sufijo }}">Reporte asociado</a> · {{ v.creado_en|date:"d/m/Y H:i" }} · {{ v.motivo }}</p>{% endfor %}
 <section class="edu-recaudos-band"><h2>{{ reporte.estado_publico }}</h2><dl class="edu-recaudos-summary"><div><dt>Ingreso recibido</dt><dd class="edu-recaudos-amount">{{ reporte.conciliacion.monto_recibido|cop_recaudo }}</dd></div><div><dt>Fecha efectiva bancaria</dt><dd>{{ reporte.conciliacion.fecha_efectiva|date:"d/m/Y" }}</dd></div><div><dt>Referencia verificada</dt><dd>{{ reporte.conciliacion.referencia_verificada }}</dd></div></dl><p>{{ reporte.conciliacion.observacion }}</p>{% if reporte.conciliacion.justificacion_diferencia %}<p>Diferencia de monto: {{ reporte.conciliacion.justificacion_diferencia }}</p>{% endif %}<p>Actor: {{ reporte.conciliacion.actor_id }} &middot; {{ reporte.conciliacion.confirmada_en|date:"d/m/Y H:i" }}</p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' reporte.pk %}?banco=1">Evidencia bancaria</a></section>
 {% if reporte.conciliacion.aplicacion %}
 <section class="edu-recaudos-band"><h2>Cuota {{ reporte.conciliacion.aplicacion.cuota.numero }} pagada</h2>
@@ -35,12 +39,12 @@
 <p>Operador: {{ reporte.conciliacion.aplicacion.actor_id }} &middot; {{ reporte.conciliacion.aplicacion.creada_en|date:"d/m/Y H:i" }}</p></section>
 {% endif %}
 {% if error_aplicacion %}<p class="edu-recaudos-notice" role="alert">{{ error_aplicacion }}</p>{% endif %}
-{% if aplicar_form.errors %}{% include "financiacion_educativa/recaudos/_errores.html" with form=aplicar_form enlaces=False %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' reporte.pk %}">Recargar vista previa</a></p>{% endif %}
+{% if aplicar_form.errors %}{% include "financiacion_educativa/recaudos/_errores.html" with form=aplicar_form enlaces=False %}<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' reporte.pk %}{{ cf.sufijo }}">Recargar vista previa</a></p>{% endif %}
 {% if cuota_aplicable %}
 <section class="edu-recaudos-band"><h2>Aplicar a cuota {{ cuota_aplicable.numero }}</h2>
 <p>Vencimiento: {{ cuota_aplicable.fecha_vencimiento|date:"d/m/Y" }}. Capital: {{ cuota_aplicable.capital|cop_recaudo }}. Interés: {{ cuota_aplicable.interes|cop_recaudo }}.</p>
 <p>Ingreso recibido: <strong>{{ reporte.conciliacion.monto_recibido|cop_recaudo }}</strong>. Fecha efectiva bancaria: {{ reporte.conciliacion.fecha_efectiva|date:"d/m/Y" }}.</p>
-<form method="post" class="edu-recaudos-form" action="{% url 'financiacion_educativa_web:operaciones:recaudo-aplicar-cuota' reporte.pk %}">
+<form method="post" class="edu-recaudos-form" action="{% url 'financiacion_educativa_web:operaciones:recaudo-aplicar-cuota' reporte.pk %}{{ cf.sufijo }}">
 {% csrf_token %}{{ aplicar_form.cuota }}{{ aplicar_form.vista_previa }}
 <p>{{ aplicar_form.confirmar_cuota }} <label for="{{ aplicar_form.confirmar_cuota.id_for_label }}">{{ aplicar_form.confirmar_cuota.label }}</label></p>
 <p class="edu-recaudos-caption">Aplicacion integra al calendario firmado, sin reverso en esta entrega. Si existe duda sobre la intencion del estudiante, no confirmes y escala el caso.</p>
@@ -48,7 +52,7 @@
 </form></section>
 {% endif %}
 {% elif reporte.vinculo %}
-<p>Este comprobante está asociado al <a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' reporte.vinculo.ingreso.reporte_id %}">ingreso original</a>. No suma otro pago.</p>
+<p>Este comprobante está asociado al <a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' reporte.vinculo.ingreso.reporte_id %}{{ cf.sufijo }}">ingreso original</a>. No suma otro pago.</p>
 {% elif reporte.rechazo %}<p class="edu-recaudos-notice">{{ reporte.rechazo.motivo_publico }}</p><p>Actor: {{ reporte.rechazo.actor_id }} &middot; {{ reporte.rechazo.creado_en|date:"d/m/Y H:i" }}</p>
 {% elif puede_conciliar %}
 {% if repetidos %}<p role="alert">Otro reporte de esta obligación contiene el mismo archivo. Verifica el movimiento antes de confirmar.</p>{% endif %}
@@ -57,14 +61,14 @@
 {% for i in candidatos %}
 <details class="edu-recaudos-disclosure"{% if i.monto_recibido == reporte.monto_reportado or i.fecha_efectiva == reporte.fecha_declarada or i.referencia_verificada == reporte.referencia_declarada|upper %} open{% endif %}>
 <summary>{{ i.referencia_verificada }} · {{ i.fecha_efectiva|date:"d/m/Y" }} · {{ i.monto_recibido|cop_recaudo }}</summary>
-<a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' i.reporte_id %}">Consultar ingreso y evidencia</a>
-<form class="edu-recaudos-form" method="post" action="{% url 'financiacion_educativa_web:operaciones:recaudo-confirmar' reporte.pk %}">{% csrf_token %}
+<a href="{% url 'financiacion_educativa_web:operaciones:recaudo-detalle' i.reporte_id %}{{ cf.sufijo }}">Consultar ingreso y evidencia</a>
+<form class="edu-recaudos-form" method="post" action="{% url 'financiacion_educativa_web:operaciones:recaudo-confirmar' reporte.pk %}{{ cf.sufijo }}">{% csrf_token %}
 <input type="hidden" name="ingreso" value="{{ i.pk }}">
 <label>Motivo y diferencias <input name="motivo" maxlength="500" required></label>
 <label><input type="checkbox" name="confirmar_vinculo" required> Cotejé la evidencia bancaria y es el mismo movimiento.</label>
 <button name="accion" value="vincular">Asociar sin crear otro ingreso</button></form></details>
 {% endfor %}</section>{% endif %}
-<form method="post" enctype="multipart/form-data" action="{% url 'financiacion_educativa_web:operaciones:recaudo-confirmar' reporte.pk %}" class="edu-recaudos-form">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" action="{% url 'financiacion_educativa_web:operaciones:recaudo-confirmar' reporte.pk %}{{ cf.sufijo }}" class="edu-recaudos-form">{% csrf_token %}
 <div class="edu-ops-columns edu-recaudos-reconcile">
 {% url 'financiacion_educativa_web:operaciones:recaudo-evidencia' reporte.pk as evidencia_action %}
 {% include "financiacion_educativa/recaudos/_evidencias_operativas.html" with evidencia_action=evidencia_action %}
@@ -79,6 +83,6 @@
 <p class="edu-recaudos-caption">Confirma un ingreso bancario, no una cuota pagada. Esta decisi&oacute;n no se puede editar.</p>
 <button type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Confirmar ingreso bancario</button></section>
 </div></form>
-<section class="edu-recaudos-band"><details class="edu-recaudos-disclosure"{% if rechazar_form.errors %} open{% endif %}><summary>No conciliar reporte</summary><form method="post" action="{% url 'financiacion_educativa_web:operaciones:recaudo-rechazar' reporte.pk %}" class="edu-recaudos-form">{% csrf_token %}{% include "financiacion_educativa/recaudos/_campos.html" with form=rechazar_form %}<button type="submit">No conciliar</button></form></details></section>{% endif %}
-<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}">Volver a recaudos</a></p>
+<section class="edu-recaudos-band"><details class="edu-recaudos-disclosure"{% if rechazar_form.errors %} open{% endif %}><summary>No conciliar reporte</summary><form method="post" action="{% url 'financiacion_educativa_web:operaciones:recaudo-rechazar' reporte.pk %}{{ cf.sufijo }}" class="edu-recaudos-form">{% csrf_token %}{% include "financiacion_educativa/recaudos/_campos.html" with form=rechazar_form %}<button type="submit">No conciliar</button></form></details></section>{% endif %}
+<p><a href="{% url 'financiacion_educativa_web:operaciones:recaudos' %}{{ cf.sufijo }}">Volver a recaudos</a></p>
 </div><script src="{% static 'js/financiacion_educativa_recaudos.js' %}" defer></script>{% endblock %}

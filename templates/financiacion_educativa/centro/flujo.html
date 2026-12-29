@@ -1,0 +1,25 @@
+{% load centro_ui %}
+<section class="panel">
+  <div class="panelhead"><div><h2>Flujo de recaudos</h2><p>Por fecha bancaria · intervalos de {{ paso }} día{{ paso|pluralize }}</p></div>
+    <a class="btn icon" href="{% destino vista='movimientos' tab='banco' %}" aria-label="Ver ingresos en banco">{% icono 'arrow' %}</a>
+  </div>
+  <div class="panelbody">
+    <div class="legend"><span><i class="dot"></i>Confirmado en banco</span><span><i class="dot applied"></i>Aplicado neto</span></div>
+    {% if maximo %}
+    <div class="chart">
+      <div class="yaxis" aria-hidden="true">{% for nivel in escala %}<span>{{ nivel|escala }}</span>{% endfor %}</div>
+      <div class="bars">
+        {% for b in barras %}
+        <a class="barcol" href="{% destino vista='movimientos' tab='banco' desde=b.fecha|date:'Y-m-d' hasta=b.fin|date:'Y-m-d' %}"
+           title="{{ b.fecha|date:'d/m' }} – {{ b.fin|date:'d/m' }} · Banco {{ b.banco|pesos }} · Aplicado {{ b.aplicado|pesos }}"
+           aria-label="{{ b.fecha|date:'d/m' }} a {{ b.fin|date:'d/m' }}, confirmado {{ b.banco|pesos }}, aplicado {{ b.aplicado|pesos }}">
+          <span class="bar" style="height:{% widthratio b.banco maximo 100 %}%"></span>
+          <span class="bar applied" style="height:{% widthratio b.aplicado maximo 100 %}%"></span>
+          <span class="xlabel">{{ b.fecha|date:'d/m' }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}<p class="empty">Sin ingresos confirmados en este período.</p>{% endif %}
+  </div>
+</section>
