@@ -19,7 +19,7 @@ test('Libro y cuatro vistas previas, sin JavaScript y sin contabilizacion implic
         if (name.match(/^0[2-5]/)) {
             assert.equal(await page.getByText('SIMULACION_NO_APROBADA', { exact: true }).count(), 1,
                 name + ': ' + await page.locator('[role="alert"]').allTextContents());
-            assert.equal(await page.getByRole('button', { name: 'Contabilizar con politica aprobada' }).count(), 0);
+            assert.equal(await page.getByRole('button', { name: 'Contabilizar con política aprobada' }).count(), 0);
             await page.locator('details').first().evaluate(e => { e.open = true; });
         }
         for (const width of [375, 390, 1440]) {
