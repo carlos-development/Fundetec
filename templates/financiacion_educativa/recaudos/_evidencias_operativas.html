@@ -3,8 +3,8 @@
 <p class="edu-recaudos-caption">Solo evidencia propia del banco; no sustituye el comprobante del estudiante. Los datos digitados se conservan al cargar o consultar.</p>
 {% include "financiacion_educativa/recaudos/_campos.html" with form=evidencia_form %}
 <div class="edu-recaudos-actions">
-<button type="submit" name="accion" value="evidencia" formnovalidate{% if evidencia_action %} formaction="{{ evidencia_action }}"{% endif %}><i class="bi bi-upload" aria-hidden="true"></i> Registrar evidencia</button>
-<button type="submit" name="accion" value="actualizar" class="edu-ops-secondary" formnovalidate{% if evidencia_action %} formaction="{{ evidencia_action }}"{% endif %}><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Consultar estado</button>
+<button type="submit" name="accion" value="evidencia" formnovalidate{% if evidencia_action %} formaction="{{ evidencia_action }}{{ cf.sufijo }}"{% endif %}><i class="bi bi-upload" aria-hidden="true"></i> Registrar evidencia</button>
+<button type="submit" name="accion" value="actualizar" class="edu-ops-secondary" formnovalidate{% if evidencia_action %} formaction="{{ evidencia_action }}{{ cf.sufijo }}"{% endif %}><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Consultar estado</button>
 </div>
 <ul class="edu-ops-evidence-list" aria-label="Estado de tus evidencias bancarias">
 {% for evidencia in evidencias %}

@@ -109,3 +109,13 @@ class CentroTests(Escenario, TestCase):
         self.client.force_login(self.operador([PERMISO_ACCESO, PERMISO_CONSULTAR]))
         req = self.client.get(self.url, {'cf': token}).wsgi_request
         self.assertEqual(navegacion(req)['volver'], self.url)
+
+    def test_subir_y_actualizar_evidencia_mantienen_la_bandeja(self):
+        reporte, _ = self.reportar()
+        self.escanear(reporte.comprobante_id)
+        origen = self.client.get(self.url, {'vista': 'bandejas', 'detalle': reporte.pk})
+        token = navegacion(origen.wsgi_request)['token']
+        ns = 'financiacion_educativa_web:operaciones:'
+        r = self.client.get(reverse(ns + 'recaudo-detalle', args=[reporte.pk]), {'cf': token})
+        evidencia = reverse(ns + 'recaudo-evidencia', args=[reporte.pk], query={'cf': token})
+        self.assertContains(r, f'formaction="{evidencia}"', count=2)
