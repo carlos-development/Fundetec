@@ -1,0 +1,11 @@
+[Unit]
+Description=Fundetec - corte diario en línea a las 22:23 de Bogotá
+
+[Timer]
+OnCalendar=*-*-* 22:23:00 America/Bogota
+AccuracySec=1s
+Persistent=true
+Unit=fundetec-online.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Fundetec - advertencia de respaldo en línea
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+SyslogLevel=err
+ExecStart=/usr/bin/echo ERROR Fundetec - verificar la última copia válida y el journal de fundetec-online.service

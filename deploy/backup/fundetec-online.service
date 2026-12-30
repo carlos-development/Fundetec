@@ -1,0 +1,42 @@
+[Unit]
+Description=Fundetec - respaldo transaccional en línea
+After=postgresql.service
+OnFailure=fundetec-online-alert.service
+
+[Service]
+Type=oneshot
+User=fundetec-copia
+WorkingDirectory=/var/www/fundetec-production/current
+EnvironmentFile=/etc/fundetec/ops-01b/backup.env
+Environment="ONLINE_BARRIERS=/var/lib/fundetec-reader-production-control/window.json /var/lib/fundetec-reader-production-control/deployment.json"
+OpenFile=/run/lock/fundetec-production-release.lock:release:read-only
+StateDirectory=fundetec-backup-reader-production
+StateDirectoryMode=0700
+RuntimeDirectory=fundetec-online
+RuntimeDirectoryMode=0700
+LoadCredential=recipient.asc:/etc/fundetec/ops-01b/recipient.asc
+LoadCredential=pgpass:/etc/fundetec/ops-01b/pgpass
+LoadCredential=pg_service.conf:/etc/fundetec/ops-01b/pg_service.conf
+ExecStartPre=/usr/bin/install -m 0600 %d/pgpass %t/fundetec-online/pgpass
+ExecStartPre=/usr/bin/install -m 0600 %d/recipient.asc %t/fundetec-online/recipient.asc
+ExecStartPre=/usr/bin/install -m 0600 %d/pg_service.conf %t/fundetec-online/pg_service.conf
+ExecStart=/usr/bin/env CREDENTIALS_DIRECTORY=%t/fundetec-online /usr/bin/python3 -B /opt/fundetec/ops-01b/backup/online.py
+UMask=0077
+TimeoutStartSec=300
+TimeoutStopSec=15
+KillMode=control-group
+LimitNOFILE=16384
+LimitCORE=0
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+Nice=10
+IOAccounting=yes
