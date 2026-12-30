@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
 import uuid
 from io import BytesIO
 from decimal import Decimal, InvalidOperation
@@ -103,18 +107,47 @@ def reporte_view(request, solicitud_id, reporte_id):
     })
 
 
-def _archivo_response(archivo, descargar=False):
+def _pagina_pdf(contenido, numero):
+    # PDFium no comparte hilos con Django. El proceso recibe solo la página y los bytes
+    # verificados, con límites de tiempo y memoria. No se persisten imágenes temporales.
+    if numero not in {str(i) for i in range(1, 21)}:
+        raise Http404
+    entorno = {k: os.environ[k] for k in ('SYSTEMROOT', 'WINDIR') if k in os.environ}
+    try:
+        proceso = subprocess.run(
+            [sys.executable, '-I', '-B', str(Path(__file__).with_name('pagina_soporte.py')), numero],
+            input=contenido, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=entorno, timeout=8)
+    except (OSError, subprocess.TimeoutExpired):
+        raise Http404 from None
+    if proceso.returncode or proceso.stdout[1:9] != b'\x89PNG\r\n\x1a\n':
+        raise Http404
+    return proceso.stdout[1:], proceso.stdout[0]
+
+
+def _archivo_response(archivo, descargar=False, *, pagina=None):
     if not archivo or archivo.estado_escaneo != 'SAFE':
         raise Http404('El soporte todavia no esta disponible para consulta.')
-    extension = {'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf'}[archivo.content_type]
+    formatos = {'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf'}
+    mime = archivo.content_type
+    if mime not in formatos:
+        raise Http404
     try:
         contenido = servicios.leer_soporte_seguro(archivo)
     except ValidationError:
         raise Http404('Soporte no disponible.') from None
     # Se sirve el mismo contenido verificado, sin reabrir un archivo mutable.
+    paginas = None
+    if pagina is not None:
+        if mime != 'application/pdf' or descargar:
+            raise Http404
+        contenido, paginas = _pagina_pdf(contenido, pagina)
+        mime = 'image/png'
+    extension = formatos[mime]
     stream = BytesIO(contenido)
-    respuesta = FileResponse(stream, content_type=archivo.content_type, filename=f'soporte.{extension}', as_attachment=descargar)
+    respuesta = FileResponse(stream, content_type=mime, filename=f'soporte.{extension}', as_attachment=descargar)
     respuesta['Cache-Control'] = 'private, no-store'
+    if paginas:
+        respuesta['X-Paginas'] = str(paginas)
     respuesta['X-Content-Type-Options'] = 'nosniff'
     respuesta['Referrer-Policy'] = 'no-referrer'
     respuesta['Content-Security-Policy'] = "default-src 'none'; sandbox"
@@ -422,7 +455,8 @@ def evidencia_propia_view(request, archivo_id):
         raise PermissionDenied
     archivo = get_object_or_404(ArchivoRecaudoEducativo, pk=archivo_id,
         creado_por=request.user, finalidad='BANK_EVIDENCE')
-    return _archivo_response(archivo)
+    descargar = request.GET.get('download') == '1'
+    return _archivo_response(archivo, descargar, pagina=request.GET.get('pagina') if not descargar else None)
 
 
 @never_cache
@@ -436,4 +470,5 @@ def soporte_operativo_view(request, reporte_id):
         if not hasattr(reporte, 'conciliacion'):
             raise Http404
         archivo = reporte.conciliacion.evidencia_movimiento
-    return _archivo_response(archivo, True)
+    visualizar = request.GET.get('ver') == '1' and 'download' not in request.GET
+    return _archivo_response(archivo, not visualizar, pagina=request.GET.get('pagina') if visualizar else None)

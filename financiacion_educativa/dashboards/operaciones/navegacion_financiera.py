@@ -6,7 +6,7 @@ from django.urls import reverse
 NS = 'financiacion_educativa_web:operaciones:'
 CENTRO = 'centro-financiero'
 ORIGENES = (CENTRO, 'recaudos', 'tablero-recaudos')
-CAMPOS = ('desde', 'hasta', 'institucion', 'vista', 'tab', 'q', 'page', 'detalle',
+CAMPOS = ('desde', 'hasta', 'institucion', 'vista', 'tab', 'q', 'page', 'detalle', 'bloque',
           'programas', 'estado', 'registrar', 'buscar', 'p')
 FIRMA = 'operaciones.centro.v1'
 
@@ -32,12 +32,14 @@ def navegacion(request):
     volver = reverse(NS + origen, query=filtros)
     if nombre in ORIGENES:
         datos = {k: request.GET[k][:100] for k in CAMPOS if request.GET.get(k)}
-        if nombre == CENTRO:
+        if nombre in (CENTRO, 'tablero-recaudos'):
             filtros = datos
         token = signing.dumps((str(request.user.pk), nombre, datos), salt=FIRMA, compress=True)
     vista = filtros.get('vista', 'resumen')
-    if nombre != CENTRO:
-        vista = {'recaudos': 'bandejas', 'tablero-recaudos': 'tesoreria'}.get(nombre, 'movimientos')
+    if nombre == 'tablero-recaudos':
+        vista = datos.get('vista', 'reparto')
+    elif nombre != CENTRO:
+        vista = 'bandejas' if nombre == 'recaudos' else 'movimientos'
     politicas = nombre in ('politicas-libro', 'control-piloto-libro', 'alcances-libro', 'politica-detalle')
     if politicas:
         vista = None

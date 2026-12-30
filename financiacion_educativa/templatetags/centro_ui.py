@@ -22,9 +22,11 @@ def escala(value):
 def destino(context, **cambios):
     """Conservar solo el contexto navegable. Una nueva bandeja reinicia búsqueda y página."""
     parametros = context['request'].GET.copy()
-    campos = {'desde', 'hasta', 'institucion', 'vista', 'tab', 'q', 'page', 'programas'}
+    campos = {'desde', 'hasta', 'institucion', 'vista', 'tab', 'q', 'page', 'programas', 'estado', 'bloque'}
+    if context.get('regresar'):
+        campos.add('cf')
     if 'vista' in cambios:
-        campos -= {'tab', 'q', 'page', 'programas'}
+        campos -= {'tab', 'q', 'page', 'programas', 'bloque', 'estado'}
     elif 'tab' in cambios:
         campos -= {'page', 'programas'}
     for clave in list(parametros):

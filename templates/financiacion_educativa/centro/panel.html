@@ -11,6 +11,7 @@
     {% if registrar %}
     <p>Selecciona la obligación que recibió el pago.</p>
     <form class="tabletools">
+      {% if mensual %}<input type="hidden" name="bloque" value="mensual"><input type="hidden" name="estado" value="{{ datos.estado }}">{% endif %}
       {% include 'financiacion_educativa/centro/filtros.html' %}
       <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="registrar" value="1">
       <input type="hidden" name="tab" value="{{ tab }}"><input type="hidden" name="q" value="{{ q }}">
@@ -34,11 +35,11 @@
           <p>{{ r.ingreso.cuenta.entidad }} · {{ r.ingreso.referencia_verificada }}</p>
           <div class="summaryline">Aplicado neto <strong>{{ r.dinero_aplicado|pesos }}</strong></div>
           <div class="summaryline">Disponible <strong>{{ r.dinero_sin_destino|pesos }}</strong></div>
-          <a class="link" target="_blank" rel="noopener" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}?banco=1">Evidencia bancaria {% icono 'download' %}</a>
+          {% include 'financiacion_educativa/centro/soporte.html' with reporte=r banco=True titulo="Evidencia bancaria" only %}
         </div>
       {% endif %}
       {% if r.comprobante_id %}
-        {% if r.comprobante.estado_escaneo == 'SAFE' %}<a class="link" target="_blank" rel="noopener" href="{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' r.pk %}">Comprobante del pagador {% icono 'download' %}</a>
+        {% if r.comprobante.estado_escaneo == 'SAFE' %}{% include 'financiacion_educativa/centro/soporte.html' with reporte=r banco=False titulo="Comprobante del pagador" only %}
         {% else %}<p class="notice">Comprobante sin validación de seguridad. Consulta su estado en el expediente.</p>{% endif %}
       {% endif %}
       {% if r.ingreso %}

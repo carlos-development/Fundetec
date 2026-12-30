@@ -153,3 +153,84 @@ class CentroTests(Escenario, TestCase):
             self.assertContains(respuesta, 'id="contenido"', status_code=status)
             self.assertNotContains(respuesta, '<html', status_code=status)
             self.assertEqual(respuesta['X-Centro'], 'contenido')
+
+    def test_visor_autorizacion_seguridad_integridad_y_descarga_original(self):
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.core.exceptions import ValidationError
+        from unittest.mock import patch
+
+        ns = 'financiacion_educativa_web:operaciones:'
+        ingreso, _ = self.registrar()
+        banco = reverse(ns + 'recaudo-soporte', args=[ingreso.reporte_id])
+        propio = reverse(ns + 'evidencia-propia', args=[self.banco.pk])
+        for link in (banco + '?banco=1&ver=1', propio):
+            response = self.client.get(link)
+            self.assertEqual(response['Content-Type'], 'image/jpeg')
+            self.assertIn('inline', response['Content-Disposition'])
+            self.assertIn('private', response['Cache-Control'])
+            self.assertIn('no-store', response['Cache-Control'])
+            self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
+            self.assertEqual(response['Referrer-Policy'], 'no-referrer')
+            self.assertIn('sandbox', response['Content-Security-Policy'])
+        for params in ({}, {'download': '1', 'ver': '1'}):
+            response = self.client.get(banco, {'banco': 1, **params})
+            self.assertIn('attachment', response['Content-Disposition'])
+        self.assertEqual(self.client.get(banco, {'ver': 1}).status_code, 404)
+        with patch('financiacion_educativa.services.recaudos.leer_soporte_seguro', side_effect=ValidationError('alterado')):
+            self.assertEqual(self.client.get(banco, {'ver': 1, 'banco': 1}).status_code, 404)
+        buffer = BytesIO()
+        Image.new('RGB', (40, 20), 'blue').save(buffer, format='PNG')
+        reporte, _ = self.reportar(archivo=SimpleUploadedFile('qa.png', buffer.getvalue()))
+        url = reverse(ns + 'recaudo-soporte', args=[reporte.pk])
+        self.assertEqual(self.client.get(url, {'ver': 1}).status_code, 404)
+        self.escanear(reporte.comprobante_id)
+        vista = self.client.get(url, {'ver': 1})
+        self.assertEqual(vista['Content-Type'], 'image/png')
+        self.assertEqual(b''.join(vista.streaming_content), buffer.getvalue())
+        with reporte.comprobante.archivo.open('wb') as archivo:
+            archivo.write(b'contenido sustituido')
+        self.assertEqual(self.client.get(url, {'ver': 1}).status_code, 404)
+        self.client.force_login(self.pagador)
+        self.assertEqual(self.client.get(banco, {'ver': 1, 'banco': 1}).status_code, 403)
+        self.assertEqual(self.client.get(propio).status_code, 403)
+
+    def test_visor_pdf_solo_rasteriza_paginas_autorizadas(self):
+        from .test_recaudos_breb import pdf_sintetico
+
+        reporte, _ = self.reportar(archivo=pdf_sintetico())
+        url = reverse('financiacion_educativa_web:operaciones:recaudo-soporte', args=[reporte.pk])
+        self.assertEqual(self.client.get(url, {'ver': 1, 'pagina': 1}).status_code, 404)
+        self.escanear(reporte.comprobante_id)
+        self.assertEqual(self.client.get(url, {'ver': 1})['Content-Type'], 'application/pdf')
+        pagina = self.client.get(url, {'ver': 1, 'pagina': 1})
+        self.assertEqual(pagina.status_code, 200)
+        self.assertEqual(pagina['Content-Type'], 'image/png')
+        self.assertEqual(pagina['X-Paginas'], '1')
+        self.assertTrue(b''.join(pagina.streaming_content).startswith(b'\x89PNG'))
+        for numero in ('0', '2', '21', '-1', '1.1'):
+            self.assertEqual(self.client.get(url, {'ver': 1, 'pagina': numero}).status_code, 404)
+
+    def test_tablero_mensual_conserva_contexto_y_cuadre_en_las_dos_secciones(self):
+        from financiacion_educativa.services import libro_pagos
+
+        ingreso, _ = self.registrar(monto='80000')
+        movimiento = self.abonar(ingreso, '1234.56')
+        ruta = reverse('financiacion_educativa_web:operaciones:tablero-recaudos')
+        for estado in ('CONFIRMED', 'TO_APPLY', 'APPLIED'):
+            datos = {'institucion': self.institucion.pk, 'estado': estado, 'page': 1}
+            original = self.client.get(ruta, datos)
+            self.assertContains(original, 'Movimientos de respaldo')
+            self.assertNotContains(original, 'financiacion_educativa_tablero_recaudos.css')
+            for vista in ('tesoreria', 'reparto'):
+                params = dict(datos, vista=vista, bloque='mensual')
+                fragmento = self.client.get(self.url, params, HTTP_X_CENTRO='contenido')
+                self.assertContains(fragmento, 'Movimientos de respaldo')
+                for campo in ('meses', 'total_listado', 'totales', 'querystring'):
+                    self.assertEqual(fragmento.context[campo], original.context[campo])
+                detalle = self.client.get(self.url, dict(params, detalle=ingreso.reporte_id))
+                self.assertContains(detalle, 'role="dialog"')
+                self.assertContains(detalle, 'Movimientos de respaldo')
+        libro_pagos.compensar(**self.compensacion(movimiento))
+        self.assertContains(self.client.get(ruta), 'Compensado')
