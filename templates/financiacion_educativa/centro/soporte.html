@@ -1,0 +1,4 @@
+{% url 'financiacion_educativa_web:operaciones:recaudo-soporte' reporte.pk as ruta %}
+<a class="link" data-soporte{% if banco and reporte.conciliacion.evidencia_movimiento.content_type == 'application/pdf' or not banco and reporte.comprobante.content_type == 'application/pdf' %} data-pdf{% endif %}
+   target="_blank" rel="noopener noreferrer" href="{{ ruta }}?{% if banco %}banco=1&amp;{% endif %}ver=1">{{ titulo }}</a>
+<noscript><a class="link" href="{{ ruta }}?{% if banco %}banco=1&amp;{% endif %}download=1">Descargar</a></noscript>

@@ -22,7 +22,8 @@ from financiacion_educativa.services import aplicacion_cuotas, gobernanza_libro,
 from financiacion_educativa.web.forms_recaudos import FiltrosTableroRecaudosForm
 from financiacion_educativa.web.recaudos import _contexto, _habilitado, _reportes
 from .cartera import obligaciones_autorizadas
-from .navegacion_financiera import navegacion
+from .navegacion_financiera import leer, navegacion
+from .tablero_recaudos import respaldo_mensual
 from .permissions import requiere_permisos_operativos
 from .reparto_intereses import Recuperacion, _convenio_aplicable, cargar_convenios, tiene_aplicacion_registrada
 from .reporte_recaudos import (
@@ -189,20 +190,27 @@ def _respuesta(request, plantilla, ctx, fragmento, status=200):
 @requiere_permisos_operativos(recaudos.PERMISO_CONSULTAR)
 @require_GET
 @instantanea_reparto()
-def centro_view(request):
+def centro_view(request, *, ruta_tablero=False):
     _habilitado()
     hoy = timezone.localdate()
     params = request.GET.copy()
-    vista = params.get('vista', 'resumen')
+    anterior = ruta_tablero and 'vista' not in params
+    vista = params.get('vista', 'reparto' if anterior else 'resumen')
+    mensual = anterior or (vista in ('tesoreria', 'reparto') and params.get('bloque') == 'mensual')
     if vista not in SECCIONES:
         raise Http404
     params.setdefault('desde', hoy.replace(day=1).isoformat())
     params.setdefault('hasta', hoy.isoformat())
-    params['estado'] = 'CONFIRMED'
+    if mensual:
+        params.setdefault('estado', 'CONFIRMED')
+    else:
+        params['estado'] = 'CONFIRMED'
     form = FiltrosTableroRecaudosForm(params)
     ctx = _contexto(request, seccion_operativa='centro-financiero', form=form,
-                    vista=vista, secciones=SECCIONES, titulo=SECCIONES[vista][2],
+                    vista=vista, mensual=mensual, secciones=SECCIONES, titulo=SECCIONES[vista][2],
                     descripcion=SECCIONES[vista][3], local=settings.DEPLOYMENT_ENVIRONMENT == 'test')
+    if leer(request)[0]:
+        ctx['regresar'] = navegacion(request)['volver']
     plantilla = 'financiacion_educativa/centro/index.html'
     fragmento = request.headers.get('X-Centro', '')
     if fragmento not in ('', 'panel', 'contenido') or (fragmento and params.get('csv')):
@@ -246,7 +254,7 @@ def centro_view(request):
         registros = _buscar(registros, texto, caps['solicitudes'], registro=True)
         ctx.update(registrar=True, buscar=texto, contratos=Paginator(
             registros.order_by('-autorizada_en', 'pk'), 10).get_page(params.get('p')))
-    if fragmento == 'panel':
+    if fragmento == 'panel' or (mensual and not params.get('csv')):
         # Acumular solo el contrato de este ingreso, incluyendo el capital anterior al período.
         if hasattr(detalle, 'conciliacion'):
             pk = detalle.conciliacion.pk
@@ -276,6 +284,11 @@ def centro_view(request):
                 ctx['actual'] = foto
     if fragmento == 'panel':
         return _respuesta(request, plantilla, dict(ctx, r=detalle), fragmento)
+    if mensual and not params.get('csv'):
+        ctx.update(respaldo_mensual(consulta, convenios, form, params.get('page')))
+        ctx['datos'] = datos
+        ctx['atencion'] = reportes.filter(PENDIENTES).count() + ctx['totales']['cantidad_pendientes']
+        return _respuesta(request, plantilla, ctx, fragmento)
     if vista == 'reparto' and caps['seguimiento_cartera']:
         ctx['programas'] = _programas(datos, params.get('programas'))
     pendientes = reportes.filter(PENDIENTES).aggregate(

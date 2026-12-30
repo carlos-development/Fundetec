@@ -36,7 +36,7 @@
   }
   let current = listURL(location.href);
   const page = performance.timeOrigin;
-  let origin, pending;
+  let origin, pending, panelScroll;
   const focus = el => el?.focus({preventScroll: true});
   const status = () => document.getElementById('consulta-estado');
   function cancel() {
@@ -120,7 +120,10 @@
 
   function panel(url, pop = false) {
     cancel();
-    if (!shell.inert) origin = document.activeElement;
+    if (!shell.inert) {
+      origin = document.activeElement;
+      panelScroll = window.scrollY;
+    }
     selectRow(url);
     if (!pop && location.href !== url.href) {
       if (shell.inert) history.replaceState(history.state, '', url);
@@ -197,6 +200,7 @@
   });
 
   document.addEventListener('keydown', event => {
+    if (document.getElementById('visor').open) return;
     if (event.key === 'Escape') {
       if (shell.inert) {
         event.preventDefault();
@@ -216,9 +220,16 @@
     if (hasPanel(url)) panel(url, true);
     else {
       cancel();
+      const previous = shell.inert ? panelScroll : undefined;
       unlock();
       if (url.search !== current.search) content(url, true);
-      else current = url;
+      else {
+        current = url;
+        // Volver a #movimientos o #contenido también puede activar el salto nativo al ancla.
+        if (previous !== undefined) requestAnimationFrame(() => {
+          if (!shell.inert && !pending && location.href === url.href) window.scrollTo(0, previous);
+        });
+      }
     }
   });
   // Al regresar desde una confirmación, una instantánea de la caché podría tener saldos viejos.
@@ -227,4 +238,156 @@
     selectRow(new URL(location.href));
     focus(host.querySelector('[aria-label="Cerrar"]'));
   }
+})();
+
+// Los enlaces siguen abriendo el recurso protegido cuando no hay soporte para el visor.
+(() => {
+  const dialog = document.getElementById('visor');
+  if (!dialog?.showModal || !window.createImageBitmap || !window.ResizeObserver || !window.AbortController) return;
+
+  const sheet = dialog.querySelector('.visor-hoja');
+  const canvas = sheet.querySelector('canvas');
+  const message = sheet.querySelector('p');
+  const pages = dialog.querySelector('[data-pages]');
+  const button = action => dialog.querySelector('[data-tool="' + action + '"]');
+  const scale = dialog.querySelector('output');
+  let anchor, active, bitmap, rotation, zoom, number, count;
+
+  function clear() {
+    active?.abort();
+    active = null;
+    bitmap?.close();
+    bitmap = null;
+    canvas.hidden = true;
+    canvas.width = canvas.height = 0;
+    scale.value = '';
+  }
+
+  function draw() {
+    if (!bitmap) return;
+    const sideways = rotation % 2;
+    const w = sideways ? bitmap.height : bitmap.width;
+    const h = sideways ? bitmap.width : bitmap.height;
+    const ratio = Math.min((sheet.clientWidth - 32) / w, (sheet.clientHeight - 32) / h);
+    canvas.style.width = Math.max(1, Math.round(w * ratio * zoom)) + 'px';
+    canvas.style.height = Math.max(1, Math.round(h * ratio * zoom)) + 'px';
+    scale.value = Math.round(zoom * 100) + ' %';
+    button('menos').disabled = zoom <= 0.5;
+    button('mas').disabled = zoom >= 4;
+  }
+
+  function paint() {
+    canvas.width = rotation % 2 ? bitmap.height : bitmap.width;
+    canvas.height = rotation % 2 ? bitmap.width : bitmap.height;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(rotation * Math.PI / 2);
+    ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+    canvas.hidden = false;
+    draw();
+    sheet.scrollTo(0, 0);
+  }
+
+  async function load(page) {
+    clear();
+    const url = new URL(anchor.href);
+    const pdf = anchor.hasAttribute('data-pdf');
+    if (pdf) url.searchParams.set('pagina', page);
+    const controller = new AbortController();
+    active = controller;
+    message.textContent = 'Cargando soporte…';
+    number = page;
+    rotation = 0;
+    zoom = 1;
+    button('reintentar').hidden = pages.hidden = true;
+    button('girar').hidden = pdf;
+    const timeout = setTimeout(() => controller.abort(), 18000);
+    try {
+      const response = await fetch(url, {mode: 'same-origin', redirect: 'manual',
+        cache: 'no-store', signal: controller.signal});
+      if (response.type === 'opaqueredirect') throw 401;
+      if (!response.ok || !['image/png', 'image/jpeg'].includes(response.headers.get('Content-Type'))) {
+        throw response.status;
+      }
+      const image = await createImageBitmap(await response.blob());
+      if (active !== controller) return image.close();
+      bitmap = image;
+      count = Number(response.headers.get('X-Paginas')) || 1;
+      pages.hidden = count <= 1;
+      pages.querySelector('span').textContent = 'Página ' + page + ' de ' + count;
+      button('anterior').disabled = page <= 1;
+      button('siguiente').disabled = page >= count;
+      message.textContent = '';
+      canvas.setAttribute('aria-label', anchor.textContent.trim() + ', página ' + page);
+      paint();
+    } catch (error) {
+      if (active !== controller) return;
+      clear();
+      message.textContent = ({
+        401: 'Sesión vencida. Abre el original para iniciar sesión.',
+        403: 'No tienes permiso para consultar este soporte.',
+        404: 'Vista previa no disponible. Comprueba el estado del soporte.',
+      })[error] || 'No se pudo mostrar la vista previa. Reintenta o abre el original.';
+      button('reintentar').hidden = false;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-soporte]');
+    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey || link.origin !== location.origin) return;
+    event.preventDefault();
+    anchor = link;
+    dialog.querySelector('h2').textContent = link.textContent.trim();
+    dialog.querySelector('a.link').href = link.href;
+    const download = new URL(link.href);
+    download.searchParams.delete('ver');
+    download.searchParams.set('download', '1');
+    dialog.querySelector('[data-download]').href = download;
+    button('pantalla').hidden = !document.fullscreenEnabled || !dialog.parentElement.requestFullscreen;
+    dialog.showModal();
+    load(1);
+  });
+  // Los diálogos nativos viven en la capa superior. El documento es el destino de pantalla completa.
+  let fullscreen = false;
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen = document.fullscreenElement === document.documentElement && dialog.open;
+    button('pantalla').textContent = fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa';
+    draw();
+  });
+  dialog.addEventListener('click', async event => {
+    const tool = event.target.closest('[data-tool]')?.dataset.tool;
+    if (tool === 'cerrar') return dialog.close();
+    if (tool === 'reintentar') return load(number);
+    if (tool === 'pantalla') {
+      try {
+        if (fullscreen) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch { button('pantalla').hidden = true; }
+      return;
+    }
+    if (!bitmap) return;
+    switch (tool) {
+      case 'menos': zoom = Math.max(0.5, zoom - 0.25); break;
+      case 'mas': zoom = Math.min(4, zoom + 0.25); break;
+      case 'ajustar': zoom = 1; sheet.scrollTo(0, 0); break;
+      case 'girar': rotation = (rotation + 1) % 4; return paint();
+      case 'siguiente': if (number < count) await load(number + 1); break;
+      case 'anterior': if (number > 1) await load(number - 1); break;
+      default: return;
+    }
+    draw();
+  });
+  dialog.addEventListener('close', () => {
+    clear();
+    if (fullscreen) document.exitFullscreen().catch(() => {});
+    anchor?.focus({preventScroll: true});
+    anchor = null;
+    dialog.querySelectorAll('a').forEach(link => link.removeAttribute('href'));
+  });
+  window.addEventListener('pagehide', () => { if (dialog.open) dialog.close(); });
+  window.addEventListener('popstate', () => { if (dialog.open) dialog.close(); });
+  new ResizeObserver(draw).observe(sheet);
 })();

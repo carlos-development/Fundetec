@@ -7,11 +7,11 @@
   <meta name="referrer" content="same-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ titulo|default:"Operaciones" }} · Centro financiero · Aprobado{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/centro_financiero.css' %}?v=ux04">
+  <link rel="stylesheet" href="{% static 'css/centro_financiero.css' %}?v=ux05">
   {% block extra_head %}{% endblock %}
-  <link rel="stylesheet" href="{% static 'css/centro_operacion.css' %}?v=ux04">
-  {% if not vista %}<link rel="stylesheet" href="{% static 'css/centro_formularios.css' %}?v=ux04">{% endif %}
-  <script defer src="{% static 'js/centro_financiero.js' %}?v=ux04"></script>
+  <link rel="stylesheet" href="{% static 'css/centro_operacion.css' %}?v=ux05">
+  {% if not vista %}<link rel="stylesheet" href="{% static 'css/centro_formularios.css' %}?v=ux05">{% endif %}
+  <script defer src="{% static 'js/centro_financiero.js' %}?v=ux05"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% include 'financiacion_educativa/centro/simbolos.html' %}
@@ -21,10 +21,12 @@
   <aside class="sidebar" id="menu" tabindex="-1">
     <a class="brand" href="{% url 'financiacion_educativa_web:operaciones:inicio' %}"><img src="{% static 'images/logo-dark.png' %}" alt="Aprobado"></a>
     <a class="btn menu-mobile" href="#contenido">Cerrar menú</a>
+    <div class="sidebar-scroll">
     <p class="nav-label">CENTRO FINANCIERO</p>
     {% include "financiacion_educativa/centro/nav.html" with clase="nav" %}
     <p class="nav-label">OPERACIONES</p>
     {% include 'financiacion_educativa/centro/herramientas.html' %}
+    </div>
     <div class="sidebottom">
       <a class="btn" href="{% url 'financiacion_educativa_web:operaciones:inicio' %}">Panel operativo {% icono 'arrow' %}</a>
       <div class="user"><span class="avatar">{{ user.get_username|first|upper }}</span>
@@ -59,5 +61,6 @@
   </section>
 </template>
 {% endif %}
+{% include 'financiacion_educativa/centro/visor.html' %}
 </body>
 </html>

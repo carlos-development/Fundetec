@@ -4,7 +4,16 @@ a {color:inherit;text-decoration:none}
 .skip {position:fixed;top:-100px;background:white;padding:12px;z-index:100}
 .skip:focus {top:4px}
 .brand img {width:146px;height:auto}
-.sidebar {overflow:auto}
+.sidebar {overflow:auto;height:100dvh}
+.sidebar-scroll {min-height:0;overflow:auto;overscroll-behavior:contain}
+.sidebar .sidebottom,.sidebar .brand {flex:none}
+@media(max-height:710px) {
+  .sidebar {padding-block:10px}
+  .sidebar .brand {margin-bottom:6px}
+  .sidebar .sidebottom {padding-top:6px}
+  .sidebar .sidebottom .user {margin-top:2px;padding-block:2px}
+}
+@media(max-height:320px) {.sidebar-scroll {min-height:96px}}
 .sidebar .user,.panel,.drawer,.kpi {overflow-wrap:anywhere}
 .sidebar .sidebottom {margin-top:auto;padding-top:16px}
 .sidebar .user {display:flex;align-items:center;gap:10px;margin:14px 8px 0;font-size:13px}
@@ -45,7 +54,6 @@ tr:focus-within {background:var(--pale)}
 .drawer .tabletools {padding:12px 0}
 .drawer .progress {margin:12px 0}
 .drawer a:focus-visible,.tabs .btn:focus-visible,.movcard:focus-visible {outline-offset:-3px}
-body:has(.drawer) {overflow:hidden}
 [aria-busy=true] {cursor:progress}
 [aria-busy=true] button[type=submit] {opacity:.7}
 @media(max-width:1050px){
@@ -121,7 +129,7 @@ body:has(.drawer) {overflow:hidden}
   .period summary,.institution select {font-size:12px;padding:10px 5px}
   .institution {grid-column:auto}
   .institution span {position:absolute;clip-path:inset(50%)}
-  .toolbar .btn.ghost,.toolbar .apply-filter {min-height:30px;padding:4px 8px;font-size:12px}
+  .toolbar .btn.ghost,.toolbar .apply-filter {min-height:38px;padding:4px 8px;font-size:12px}
   .reload.btn {display:none}
   .crumb {margin-right:auto;gap:6px}
   .panelhead .btn.ghost {padding:5px;font-size:12px}
@@ -132,20 +140,8 @@ body:has(.drawer) {overflow:hidden}
   .tabs .btn {min-height:36px}
 }
 @media(max-width:380px) {
-  .period summary {font-size:10px}
+  .toolbar .period,.toolbar .institution {grid-column:1/-1}
   .period div {flex-direction:column}
-}
-
-#consulta-estado:not(:empty) {
-    position:fixed;
-    bottom:90px;
-    left:50%;
-    transform:translateX(-50%);
-    z-index:32;
-    background:var(--navy);
-    color:white;
-    border-radius:8px;
-    padding:10px 16px;
 }
 
 /* El fondo mantiene su ancho y su posición mientras se consulta un movimiento. */
@@ -155,6 +151,70 @@ html:has(#panel-centro .drawer) {overflow:hidden;overscroll-behavior:none}
 .drawerbody:focus-visible {outline-offset:-3px}
 .mov-table tr.selected td,.movcard.selected {background:#dfedff}
 .mov-table tr.selected td:first-child,.movcard.selected {box-shadow:inset 4px 0 #145ea9}
-#consulta-estado:not(:empty) {position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:white;
+#consulta-estado:not(:empty) {position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:white;color:var(--ink);
  padding:12px 16px;border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 18px #102b5026;z-index:25}
 #resultados {scroll-margin-top:84px}
+
+/* La tabla mensual y el detalle de cuotas comparten una sola superficie. */
+.cf-sections.tabs {margin-bottom:14px;padding:0}
+.cf-item[open] .cf-folded {display:none}
+.cf-monthly {margin-top:16px;font-variant-numeric:tabular-nums}
+.cf-monthly dl,.cf-monthly dd,.cf-monthly p {margin:0}
+.cf-monthly .panelhead,.cf-entry {flex-wrap:wrap;gap:10px}
+.cf-monthly .panelhead .link {margin:0}
+.cf-monthly .panelbody>.link {margin-bottom:0}
+.cf-amounts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px;padding:12px;background:#f3f8ff;border-radius:9px}
+.cf-monthly dt,.cf-monthly .ref,.edu-reparto-caption {font-size:13px;color:var(--muted)}
+.cf-monthly dd,.cf-item summary {font-weight:650}
+.cf-monthly dd {font-size:15px}
+.cf-monthly .panelbody>dl+p,.cf-monthly .panelbody>details {margin-top:10px}
+.cf-monthly summary {cursor:pointer;color:#145ea9;padding:10px 2px}
+.cf-item {border-top:1px solid var(--line)}
+.cf-item summary span {float:right;color:var(--ink)}
+.cf-monthly .tabs {padding-inline:19px;flex-wrap:wrap}
+.cf-posting {border-top:1px solid var(--line);padding:14px 0 7px}
+.cf-posting.selected {background:#e9f3ff}
+.cf-entry {display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.cf-entry .cf-amounts {width:min(100%,570px);text-align:right}
+.cf-installment {padding:8px 0}
+.cf-shares,.collections-installment-shares,.cf-monthly .edu-reparto-partes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-block:10px}
+.cf-monthly .edu-reparto {background:#f5f8fc;border:1px solid var(--line);border-radius:10px;padding:14px}
+.cf-monthly :is(.edu-reparto-base,.edu-reparto-cabecera,.edu-reparto-total,.edu-reparto-saldos,.edu-reparto-rubros div) {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cf-monthly .edu-reparto-destinatario {padding:12px;border-radius:8px;background:white}
+.cf-monthly .edu-reparto-total {margin-block:6px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.cf-monthly .edu-reparto-total dd {font-size:19px;color:#135aa9}
+.cf-monthly progress {display:block;width:100%;margin-block:6px;accent-color:#145ea9}
+#movimientos {scroll-margin-top:76px}
+@media(max-width:720px) {
+  .cf-monthly .tabs {padding-inline:12px}
+  .cf-monthly .tabs .btn,.cf-sections.tabs .btn {white-space:normal;text-align:center}
+  .cf-sections.tabs {flex-wrap:wrap}
+  .cf-monthly .cf-amounts {width:100%;grid-template-columns:1fr}
+  .cf-amounts div {display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+  .cf-item summary span {display:block;float:none}
+  .cf-shares,.collections-installment-shares,.cf-monthly .edu-reparto-partes {grid-template-columns:1fr}
+}
+
+/* Solo la raíz bloquea el fondo. Un overflow en body cambiaría el anclaje sticky. */
+html:has(#visor[open]) {overflow:hidden;overscroll-behavior:none;scrollbar-gutter:stable}
+#visor {border:1px solid var(--line);border-radius:16px;padding:0;color:var(--ink);
+ width:min(960px,96vw);max-width:96vw;height:92dvh;max-height:96dvh;overflow:auto}
+#visor[open] {display:flex;flex-direction:column}
+#visor::backdrop {background:#081d39ad}
+#visor [hidden],.visor-hoja p:empty {display:none}
+:fullscreen #visor {width:100%;height:100%;max-width:100%;max-height:100%;border:0;border-radius:0}
+.visor-head,.visor-tools {display:flex;align-items:center;gap:8px;padding:10px 16px;flex-wrap:wrap;flex:none}
+.visor-head {justify-content:space-between;border-bottom:1px solid var(--line)}
+.visor-head h2 {font-size:18px;margin:0}
+.visor-tools {justify-content:center}
+.visor-tools output {min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
+.visor-tools .link {margin:0}
+.visor-hoja {background:#e8eef6;flex:1;min-height:100px;overflow:auto;overscroll-behavior:contain;display:flex;padding:8px;scrollbar-gutter:stable}
+.visor-hoja:focus-visible {outline-offset:-3px}
+.visor-hoja canvas,.visor-hoja p {margin:auto;flex:none;max-width:none}
+.visor-hoja canvas {background:white;box-shadow:0 4px 16px #1a385624}
+@media(max-width:600px),(max-height:520px) {
+  .visor-head,.visor-tools {padding:5px 8px;gap:5px}
+  .visor-tools .btn {padding:6px 9px;min-height:36px;font-size:13px}
+  .visor-head h2 {font-size:16px}
+}

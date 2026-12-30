@@ -9,7 +9,7 @@
 <ul class="edu-ops-evidence-list" aria-label="Estado de tus evidencias bancarias">
 {% for evidencia in evidencias %}
 <li><strong>Evidencia {{ evidencia.creado_en|date:"d/m/Y H:i:s" }}</strong>
-{% if evidencia.estado_escaneo == 'SAFE' %}<span class="edu-recaudos-badge is-safe">Lista para verificar</span><p>Verificaci&oacute;n de seguridad completada. Comprueba el movimiento antes de seleccionarla.</p><a href="{% url 'financiacion_educativa_web:operaciones:evidencia-propia' evidencia.pk %}" target="_blank" rel="noopener">Revisar evidencia <span class="edu-recaudos-caption">(nueva pesta&ntilde;a)</span></a>
+{% if evidencia.estado_escaneo == 'SAFE' %}<span class="edu-recaudos-badge is-safe">Lista para verificar</span><p>Verificaci&oacute;n de seguridad completada. Comprueba el movimiento antes de seleccionarla.</p><a data-soporte{% if evidencia.content_type == 'application/pdf' %} data-pdf{% endif %} href="{% url 'financiacion_educativa_web:operaciones:evidencia-propia' evidencia.pk %}" target="_blank" rel="noopener noreferrer">Revisar evidencia</a>
 {% elif evidencia.estado_escaneo == 'BLOCKED' %}<span class="edu-recaudos-badge is-blocked">Rechazada por seguridad</span><p>No se puede utilizar. Adjunta otra evidencia.</p>
 {% elif evidencia.estado_escaneo == 'ERROR' %}<span class="edu-recaudos-badge is-blocked">Error t&eacute;cnico de verificaci&oacute;n</span><p>No se puede utilizar todav&iacute;a. Solicita el reintento de seguridad al responsable operativo.</p>
 {% else %}<span class="edu-recaudos-badge">Revisi&oacute;n pendiente</span><p>Consulta nuevamente cuando termine el escaneo. No vuelvas a cargar el mismo soporte por esta espera.</p>{% endif %}

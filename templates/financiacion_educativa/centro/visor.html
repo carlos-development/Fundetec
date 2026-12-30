@@ -1,0 +1,28 @@
+<dialog id="visor" aria-labelledby="visor-titulo">
+  <div class="visor-head">
+    <h2 id="visor-titulo">Soporte privado</h2>
+    <button class="btn icon" type="button" data-tool="cerrar" aria-label="Cerrar visor" autofocus>{% load centro_ui %}{% icono 'close' %}</button>
+  </div>
+  <div class="visor-tools" role="group" aria-label="Vista del documento">
+    <button class="btn" type="button" data-tool="menos" aria-label="Reducir">−</button>
+    <output aria-label="Ampliación"></output>
+    <button class="btn" type="button" data-tool="mas" aria-label="Ampliar">+</button>
+    <button class="btn" type="button" data-tool="ajustar">Ajustar</button>
+    <button class="btn" type="button" data-tool="girar">Girar</button>
+    <button class="btn" type="button" data-tool="pantalla" hidden>Pantalla completa</button>
+  </div>
+  <div class="visor-hoja" tabindex="0" aria-label="Vista previa del soporte">
+    <p role="status"></p>
+    <canvas hidden role="img"></canvas>
+  </div>
+  <div class="visor-tools" data-pages hidden>
+    <button class="btn" type="button" data-tool="anterior">Anterior</button>
+    <span role="status"></span>
+    <button class="btn" type="button" data-tool="siguiente">Siguiente</button>
+  </div>
+  <div class="visor-tools">
+    <button class="btn" type="button" data-tool="reintentar" hidden>Reintentar</button>
+    <a class="link" target="_blank" rel="noopener noreferrer">Abrir original</a>
+    <a class="btn primary" data-download>Descargar {% icono "download" %}</a>
+  </div>
+</dialog>

@@ -4,12 +4,21 @@
 <div class="heading">
   <div><div class="eyebrow">Centro financiero</div><h1>{{ titulo }}</h1><p>{{ descripcion }}</p></div>
   <div class="actions">
-    {% if datos %}<a class="btn" href="{% destino csv=1 %}" title="Exportar movimientos filtrados">{% icono 'download' %} Exportar CSV</a>
+    {% if datos and not mensual %}<a class="btn" href="{% destino csv=1 %}" title="Exportar movimientos filtrados">{% icono 'download' %} Exportar CSV</a>
     {% if capacidades_operativas.registrar_pagos %}<a class="btn primary" href="{% destino registrar=1 %}">{% icono 'plus' %} Registrar ingreso</a>{% endif %}{% endif %}
   </div>
 </div>
+{% if regresar %}<a class="link" data-salida href="{{ regresar }}">← Volver a la consulta de origen</a>{% endif %}
+{% if vista == 'tesoreria' or vista == 'reparto' %}
+<nav class="tabs cf-sections" aria-label="Detalle de {{ titulo }}">
+  <a href="{% destino vista=vista %}" class="btn{% if not mensual %} active{% endif %}"{% if not mensual %} aria-current="page"{% endif %}>{% if vista == 'tesoreria' %}Cuadre y disponibilidad{% else %}Distribución y programas{% endif %}</a>
+  <a href="{% destino vista=vista bloque='mensual' estado=datos.estado %}" class="btn{% if mensual %} active{% endif %}"{% if mensual %} aria-current="page"{% endif %}>{% if vista == 'tesoreria' %}Evolución mensual{% else %}Desglose mensual y cuotas{% endif %}</a>
+</nav>
+{% endif %}
 <form class="toolbar" method="get">
   <input type="hidden" name="vista" value="{{ vista }}">
+  {% if mensual %}<input type="hidden" name="bloque" value="mensual"><input type="hidden" name="estado" value="{{ form.estado.value }}">{% endif %}
+  {% if regresar %}<input type="hidden" name="cf" value="{{ request.GET.cf }}">{% endif %}
   <details class="period" {% if form.errors %}open{% endif %}>
     <summary>{% if datos %}{{ datos.desde|date:'d/m/y' }} – {{ datos.hasta|date:'d/m/y' }}{% else %}Período{% endif %}</summary>
     <div><label>Desde {{ form.desde }}</label><label>Hasta {{ form.hasta }}</label></div>
@@ -19,10 +28,15 @@
   {% endif %}
   <label class="institution"><span>Institución</span>{{ form.institucion }}</label>
   <button class="apply-filter">{% icono 'filter' %} Filtrar</button>
-  <a class="btn ghost" href="?vista={{ vista }}">Este mes</a>
+  {% if mensual and request.resolver_match.url_name == 'tablero-recaudos' and not request.GET.vista and not regresar %}
+  <a class="btn ghost" href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}">Limpiar</a>
+  {% else %}
+  <a class="btn ghost" href="?vista={{ vista }}{% if mensual %}&amp;bloque=mensual{% endif %}{% if regresar %}&amp;cf={{ request.GET.cf|urlencode }}{% endif %}">{% if mensual %}Limpiar{% else %}Este mes{% endif %}</a>
+  {% endif %}
   <span class="filter-note">Pesos colombianos · COP</span>
 </form>
 {% if form.errors %}<div role="alert" class="notice">{{ form.errors }}</div>
+{% elif mensual %}{% include 'financiacion_educativa/recaudos/tablero.html' %}
 {% else %}
 {% if vista == 'resumen' or vista == 'tesoreria' %}
 <section class="kpis" aria-label="Indicadores del período">
@@ -50,6 +64,5 @@
 {% elif vista == 'bandejas' %}{% include 'financiacion_educativa/centro/cola.html' %}
 {% elif vista == 'reparto' %}{% include 'financiacion_educativa/centro/reparto.html' %}{% endif %}
 {% include 'financiacion_educativa/centro/tabla.html' %}
-<a class="link" href="{% url 'financiacion_educativa_web:operaciones:tablero-recaudos' %}?desde={{ datos.desde|date:'Y-m-d' }}&amp;hasta={{ datos.hasta|date:'Y-m-d' }}&amp;institucion={{ datos.institucion|default:'' }}&amp;estado=CONFIRMED&amp;cf={{ cf.token }}#movimientos">Tablero mensual y aplicaciones por cuota {% icono 'arrow' %}</a>
 {% endif %}
 {% endblock %}
